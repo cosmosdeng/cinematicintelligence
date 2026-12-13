@@ -1,0 +1,709 @@
+{
+ "run_id": "613f2e0c-5dec-4dee-8208-984e2e358d4e",
+ "detect_calls": 16,
+ "compare_calls": 16,
+ "mentions_identifiable": 12,
+ "clusters": {
+  "Person-A": [
+   3,
+   5,
+   7,
+   9,
+   11,
+   13
+  ],
+  "Person-B": [
+   4,
+   6,
+   8,
+   10,
+   12,
+   14
+  ]
+ },
+ "pairwise": {
+  "tp": 30,
+  "tn": 36,
+  "fp_mis_association": 0,
+  "fn_missed_association": 0
+ },
+ "pairwise_accuracy": 1.0,
+ "pairs_with_missed_detection": 0,
+ "unknown_comparisons": 0,
+ "comparisons": [
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The person in Image 1 has blond hair, a clerical collar, and a specific facial structure. The person in Image 2 is bald with a gray beard and a different facial structure. These visual differences confirm they are not the same person.",
+   "model_execution_id": "e8e7fefd-4e2c-4fa1-8564-35d9147cd16d",
+   "mention_shot_index": 4,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including a bald head, a full gray beard, and similar facial structure. The lighting and angle are consistent between the two frames, indicating they are consecutive shots of the same person.",
+   "model_execution_id": "f2642889-1b21-41f6-84ef-5ebc1461ecc8",
+   "mention_shot_index": 5,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The first image shows a man with blond hair, a clerical collar, and a serious expression. The second image shows a bald man with a gray beard and mustache. Their facial features, hair color, and physical characteristics are distinct.",
+   "model_execution_id": "8c34237f-a39f-456e-9582-50c51d0e824f",
+   "mention_shot_index": 6,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including the blonde hair, facial structure, and expression. The clothing (clerical collar and jacket) is consistent across both frames, supporting the identification of the same person.",
+   "model_execution_id": "c7c893af-32a4-4999-8590-779d582f6048",
+   "mention_shot_index": 6,
+   "exemplar_shot_index": 4,
+   "cluster": "Person-B"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including a bald head, a full gray beard, and the same facial structure and expression. The lighting and angle are consistent between the two frames, confirming it is the same person.",
+   "model_execution_id": "0ee41cdc-9edd-40c6-b090-65da518ecfd2",
+   "mention_shot_index": 7,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The first person has blond hair and a clerical collar, while the second person is bald with a gray beard. Their facial features, hair color, and physical characteristics are distinct.",
+   "model_execution_id": "8a4a0e87-8d0c-4446-832e-9d10209cde86",
+   "mention_shot_index": 8,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The person in both images exhibits identical facial features, including the shape of the face, the position of the eyes, the structure of the nose, and the blonde hair. The clothing (clerical collar and jacket) is consistent between the two frames, further supporting the identification of the same individual.",
+   "model_execution_id": "ad40ace7-885b-4264-8355-c1b2488398cb",
+   "mention_shot_index": 8,
+   "exemplar_shot_index": 4,
+   "cluster": "Person-B"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.9,
+   "basis": "The person in both images is a bald man with a gray beard, wearing a dark shirt. The facial features, including the shape of the face, the position of the ears, and the visible beard, are consistent between the two frames, indicating it is the same individual.",
+   "model_execution_id": "341a1ccd-4929-4eb1-8927-fab5734406ab",
+   "mention_shot_index": 9,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The person in Image 1 has blond hair and a clerical collar, while the person in Image 2 is bald with a gray beard. These distinct facial features and physical characteristics indicate they are not the same person.",
+   "model_execution_id": "84119dc3-bd1e-402f-bb8e-0d17cc7288db",
+   "mention_shot_index": 10,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "Facial features and clothing are consistent between the two images, indicating the same person.",
+   "model_execution_id": "dea5fc1b-a3ab-4296-b980-76ddc80153b5",
+   "mention_shot_index": 10,
+   "exemplar_shot_index": 4,
+   "cluster": "Person-B"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including a bald head, a full grey beard, and the same facial structure. The lighting and angle are consistent enough to confirm it is the same person across the two frames.",
+   "model_execution_id": "18370c11-3af1-4d90-8508-8ff40124e4f0",
+   "mention_shot_index": 11,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The person in Image 1 has blond hair, a receding hairline, and a clerical collar, while the person in Image 2 is bald with a gray beard. These distinct facial features and physical characteristics indicate they are not the same person.",
+   "model_execution_id": "a6704649-b22e-4258-82e0-55e34ecd69ad",
+   "mention_shot_index": 12,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including hair color (blonde), facial structure, and expression. The clothing (brown jacket with a clerical collar) is consistent between both frames, indicating the same person in the same context.",
+   "model_execution_id": "af413b92-4a2e-44fe-af0b-cd71e5b9626f",
+   "mention_shot_index": 12,
+   "exemplar_shot_index": 4,
+   "cluster": "Person-B"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.9,
+   "basis": "The two images show the same person with identical facial features, including a bald head, a full grey beard, and the same side profile view. The lighting and angle are consistent between the two frames, indicating it is the same individual at different times.",
+   "model_execution_id": "942e0b9a-564d-4273-90d7-bdfa76ff4c15",
+   "mention_shot_index": 13,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "different",
+   "confidence": 0.95,
+   "basis": "The two individuals are clearly different. The person in Image 1 has blond hair, a mustache, and a clerical collar, while the person in Image 2 is bald with a gray beard. These distinct facial features and physical characteristics indicate they are not the same person.",
+   "model_execution_id": "7b679698-10b4-4063-b6fb-ea4142cbc417",
+   "mention_shot_index": 14,
+   "exemplar_shot_index": 3,
+   "cluster": "Person-A"
+  },
+  {
+   "decision": "same",
+   "confidence": 0.95,
+   "basis": "The two images show the same individual with identical facial features, including hair color (blonde), facial structure, and expression. The clothing (clerical collar and jacket) is consistent across both frames, supporting the identification of the same person.",
+   "model_execution_id": "d22e396e-280e-4ea7-92d6-de3694ac2aed",
+   "mention_shot_index": 14,
+   "exemplar_shot_index": 4,
+   "cluster": "Person-B"
+  }
+ ],
+ "pair_detail": [
+  {
+   "pair": [
+    3,
+    4
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    3,
+    5
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    3,
+    6
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    3,
+    7
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    3,
+    8
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    3,
+    9
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    3,
+    10
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    3,
+    11
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    3,
+    12
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    3,
+    13
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    3,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    5
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    6
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    4,
+    7
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    8
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    4,
+    9
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    10
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    4,
+    11
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    12
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    4,
+    13
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    4,
+    14
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    5,
+    6
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    5,
+    7
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    5,
+    8
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    5,
+    9
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    5,
+    10
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    5,
+    11
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    5,
+    12
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    5,
+    13
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    5,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    6,
+    7
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    6,
+    8
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    6,
+    9
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    6,
+    10
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    6,
+    11
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    6,
+    12
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    6,
+    13
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    6,
+    14
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    7,
+    8
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    7,
+    9
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    7,
+    10
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    7,
+    11
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    7,
+    12
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    7,
+    13
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    7,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    8,
+    9
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    8,
+    10
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    8,
+    11
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    8,
+    12
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    8,
+    13
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    8,
+    14
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    9,
+    10
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    9,
+    11
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    9,
+    12
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    9,
+    13
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    9,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    10,
+    11
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    10,
+    12
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    10,
+    13
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    10,
+    14
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    11,
+    12
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    11,
+    13
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    11,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    12,
+    13
+   ],
+   "gt": "different",
+   "pred": "different"
+  },
+  {
+   "pair": [
+    12,
+    14
+   ],
+   "gt": "same",
+   "pred": "same"
+  },
+  {
+   "pair": [
+    13,
+    14
+   ],
+   "gt": "different",
+   "pred": "different"
+  }
+ ]
+}

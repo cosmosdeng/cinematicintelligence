@@ -1,0 +1,26 @@
+[project]
+name = "cinematic-intelligence"
+version = "0.1.0"
+description = "Cinematic Intelligence backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.167",
+    "uvicorn[standard]>=0.56",
+    "sqlalchemy>=2.1",
+    "alembic>=1.20",
+    "psycopg[binary]>=3.3",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.16",
+    "python-multipart>=0.0.34",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "httpx>=0.29",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+addopts = "-q"

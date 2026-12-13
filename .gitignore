@@ -1,0 +1,62 @@
+# ---- Python ----
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---- 会话内部文件 ----
+.mimocode/
+
+# ---- vendor（以 commit-hash 清单管理，见 TECHNICAL_DECISIONS D-01）----
+vendor/
+
+# ---- 本地数据 / 数据库 / 便携版工具链 ----
+data/
+tools/
+
+# ---- 媒体与大体积素材（见 tests/fixtures/MANIFEST.md）----
+*.mov
+*.mp4
+*.mkv
+*.avi
+*.webm
+*.wav
+*.mp3
+*.flac
+tests/fixtures/media/
+tests/evaluation/**/*.jpg
+tests/evaluation/**/*.png
+
+# ---- 环境与密钥 ----
+.env
+.env.*
+!.env.example
+
+# ---- 日志 ----
+*.log
+logs/
+
+# ---- 模型权重 ----
+*.safetensors
+*.bin
+*.ckpt
+*.pt
+*.onnx
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+
+# ---- 前端构建产物 ----
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+
+# ---- 工具输出 ----
+.playwright-cli/
+backups/

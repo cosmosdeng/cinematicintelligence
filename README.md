@@ -1,0 +1,195 @@
+# Cinematic Intelligence
+
+影视素材理解与分析系统（Backend）。产品需求见 `docs/PRD.md`（CI-PRD-001）。
+
+当前进度：**Phase 8（稳定性、性能与发布）**——任务生命周期（cancel/retry/
+失败上下文）、阶段缓存与断点续跑、超时/并发/OOM 处理、结构化日志、
+长视频压测与安装/备份/发布文档全部落地。PRD §13 八个 Phase 至此完成。
+
+## 环境要求
+
+-   WSL2 Ubuntu，Python 3.12（`.venv/`，uv 管理）
+-   便携版 PostgreSQL 18（`tools/pg-root/`，用户空间运行，不需 root）
+-   `/usr/bin/ffmpeg`、`/usr/bin/ffprobe` 8.x（系统工具，勿用 PATH 里的静态构建）
+
+## 启动步骤
+
+```bash
+cd ~/CinematicIntelligence
+
+# 1. 激活环境（D-03：一律用 .venv 的 python，禁用 python3）
+source .venv/bin/activate
+
+# 2. 安装依赖（新增依赖时）
+uv pip install -e ".[dev]"    # 或 uv pip install --python .venv/bin/python <pkg>
+
+# 3. 启动数据库（D-05 便携版 PostgreSQL，数据目录 data/db/）
+scripts/dev_db.sh start
+
+# 4. 首次运行：创建配置（可选，均有默认值）
+cp .env.example .env
+
+# 5. 执行数据库迁移
+python -m alembic -c backend/alembic.ini upgrade head
+
+# 6. 启动 API（http://127.0.0.1:8000 ，文档 /docs）
+cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+## 运行测试
+
+```bash
+# 须先启动数据库（scripts/dev_db.sh start）
+python -m pytest
+```
+
+测试自动使用 `cinematic_intelligence_test` 库（见 `.env.example` 的
+`TEST_DATABASE_URL`），与开发库隔离。
+
+## 环境自检
+
+```bash
+python scripts/environment_check.py
+```
+
+## 前端（Web 审阅界面）
+
+```bash
+cd frontend
+npm install          # 首次
+npm run dev          # http://127.0.0.1:5173 （/api 代理到 :8000）
+npm run build        # 产出 frontend/dist
+```
+
+页面：项目列表（A）→ 媒体详情/分析任务（B）→ 分析工作区（C：播放器 +
+时间轴 + Inspector + 证据帧 + 审阅）→ 导出（D）。
+观察/推断分色标记；接受/修正/拒绝均可；原始模型结果永不覆盖（D-13）。
+
+## API（PRD §15 子集）
+
+| Method | Endpoint | 用途 |
+| --- | --- | --- |
+| POST | `/api/projects` | 创建项目 |
+| GET | `/api/projects` | 项目列表 |
+| GET | `/api/projects/{id}` | 项目详情 |
+| POST | `/api/projects/{id}/media` | 导入媒体（登记本地文件路径） |
+| GET | `/api/media/{id}` | 媒体详情 |
+| POST | `/api/media/{id}/probe` | FFprobe 探测元数据 |
+| POST | `/api/media/{id}/analysis-runs` | 创建分析任务（后台执行，202 返回） |
+| GET | `/api/analysis-runs/{id}` | 查询分析任务状态 |
+| POST | `/api/analysis-runs/{id}/cancel` | 取消任务（幂等；含 person/cinematic 阶段） |
+| POST | `/api/analysis-runs/{id}/retry` | 重试（failed/cancelled；跳过已成阶段） |
+| GET | `/api/analysis-runs/{id}/scenes` | 查询时间轴 Scene 列表 |
+| GET | `/api/scenes/{id}/shots` | 查询 Scene 内 Shot 列表 |
+| GET | `/api/shots/{id}` | 镜头详情（含代表帧 id） |
+| GET | `/api/shots/{id}/evidence` | 镜头证据（PRD FR-061） |
+| POST | `/api/analysis-runs/{id}/person-analysis` | 触发人物检测与关联（后台） |
+| GET | `/api/analysis-runs/{id}/entities` | 人物实体列表 |
+| GET | `/api/analysis-runs/{id}/entity-occurrences` | 实体出现（时间段+证据） |
+| GET | `/api/analysis-runs/{id}/observations` | 观察/推断（observed/inferred/unknown） |
+| POST | `/api/analysis-runs/{id}/cinematic-analysis` | 触发影视分析（后台） |
+| GET | `/api/analysis-runs/{id}/cinematic-report` | 整片报告（Markdown） |
+| GET | `/api/analysis-runs/{id}/sequences` | Sequence 段落 |
+| POST | `/api/observations/{id}/review` | 人工审阅（accept/correct/reject） |
+| GET | `/api/observations/{id}/annotations` | 修订历史 |
+| PATCH | `/api/annotations/{id}` | 修订标注 |
+| GET | `/api/analysis-runs/{id}/export` | 导出（json/markdown/csv） |
+| GET | `/api/media/{id}/stream` | 媒体流（播放器） |
+| GET | `/api/evidence/{id}/image` | 证据帧图片 |
+| GET | `/healthz` | 健康检查 |
+
+Sprint 2 示例（分析任务）：
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/media/<MEDIA_ID>/analysis-runs \
+  -H 'Content-Type: application/json' \
+  -d '{"config": {"scene_threshold": 0.15}}'
+# → 202 {"id": "<RUN_ID>", "status": "queued", ...}
+
+curl http://127.0.0.1:8000/api/analysis-runs/<RUN_ID>          # 轮询至 succeeded
+curl http://127.0.0.1:8000/api/analysis-runs/<RUN_ID>/scenes   # 时间轴
+```
+
+## 镜头边界评估
+
+人工标注：`tests/annotations/test_mov_shots.json`（test.mov，16 镜头/15 切点）。
+评估脚本：
+
+```bash
+python scripts/evaluate_shot_boundaries.py --thresholds 0.1 0.15 0.2 0.3 \
+  --report docs/SHOT_BOUNDARY_EVALUATION.md
+```
+
+结论见 `docs/SHOT_BOUNDARY_EVALUATION.md`：阈值 0.15 在 test.mov 上
+F1=1.000（默认配置已采用；单素材结论，泛化需扩充标注集）。
+
+## 模型能力（Sprint 3）
+
+WeMM-Video 2B 通过 `VideoUnderstandingPort` 统一调用
+（`backend/app/infrastructure/models/wemm_adapter.py`），revision 固定
+（D-04），模型进程内复用，GPU 推理串行化。每次执行写入
+`model_executions`（配置/耗时/显存/错误可追踪），原始输出与结构化结果
+归档到 `data/model_outputs/`。
+
+Smoke Test（静态图片 + 原生视频 raw + 结构化输出）：
+
+```bash
+source .venv/bin/activate
+export CUDA_VISIBLE_DEVICES=0
+NPP_LIB=$(python -c 'from importlib.metadata import distribution; \
+  print(distribution("nvidia-npp-cu12").locate_file("nvidia/npp/lib"))')
+export LD_LIBRARY_PATH="$NPP_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+python scripts/test_wemm_smoke.py
+```
+
+示例：
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/projects \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "示例项目"}'
+
+curl -X POST http://127.0.0.1:8000/api/projects/<PROJECT_ID>/media \
+  -H 'Content-Type: application/json' \
+  -d '{"source_uri": "/home/dengyu/CinematicIntelligence/tests/fixtures/media/test.mov"}'
+
+curl -X POST http://127.0.0.1:8000/api/media/<MEDIA_ID>/probe
+```
+
+## 代码结构
+
+``` text
+backend/
+├── app/
+│   ├── config.py              # 配置（pydantic-settings，.env）
+│   ├── domain/                # 领域模型（projects/media/timeline）
+│   ├── application/           # 用例与端口（含 run_shot_pipeline）
+│   ├── infrastructure/
+│   │   ├── database/          # SQLAlchemy ORM + 仓库 + Alembic
+│   │   └── media/             # FFprobe / 抽帧 / 场景检测 Adapter
+│   └── presentation/api/      # FastAPI 路由（projects/media/timeline）
+├── alembic/                   # 数据库迁移
+└── tests/                     # pytest（单元 + 集成）
+tests/
+├── annotations/               # 人工标注（镜头边界）
+├── evaluation/                # 实验产物存档
+└── fixtures/MANIFEST.md       # 测试素材清单
+```
+
+## 运维文档
+
+-   `docs/INSTALL.md` —— 环境安装与重建（含便携 PG 初始化、ML 栈、陷阱表）
+-   `docs/BACKUP.md` —— 备份/恢复（`scripts/backup.sh`）
+-   `docs/RELEASE_CHECKLIST.md` —— 发布签核清单
+-   `scripts/dev_env.sh` —— 统一 CUDA/LD_LIBRARY_PATH 环境
+-   `scripts/stress_long_video.py` —— 长任务不阻塞 API 压测
+
+## 约定
+
+-   **Python**：`.venv/bin/python` 或激活后的 `python`；**禁用 `python3`**
+    （会被系统 3.14 遮蔽，见 TECHNICAL_DECISIONS D-03）。
+-   **FFmpeg/FFprobe**：一律用 `/usr/bin/ffmpeg`、`/usr/bin/ffprobe`；
+    PATH 中 `~/.local/bin` 的 6.0-static 遮蔽系统 8.0.1。
+-   **时间**：数据库内部一律整数微秒（PRD §8.1）。
+-   **模型调用**：必须固定 revision（D-04），见 `docs/TECHNICAL_DECISIONS.md`。

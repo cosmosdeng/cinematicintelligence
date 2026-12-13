@@ -1,0 +1,50 @@
+{
+  "schema": "shot-annotations/v1",
+  "media": "tests/fixtures/media/test.mov",
+  "duration_us": 64333333,
+  "annotator": "MimoCode（人工目视标注，帧级复核）",
+  "date": "2026-12-11",
+  "method": "1fps 全片缩略图初标 + 4fps/24fps 局部复核疑似切换点；时间戳以帧级 pts 精测。0.5s 处为黑场淡入（不计切点）；15.25/34.958/49.167/58.917s 处低分候选经目视为镜头内运动（非切）。",
+  "shots": [
+    {"index": 0, "start_us": 0,       "end_us": 14791667, "label": "航拍海岸公路（含开场黑场淡入）"},
+    {"index": 1, "start_us": 14791667, "end_us": 19083333, "label": "室内电台设备特写（含手部动作）"},
+    {"index": 2, "start_us": 19083333, "end_us": 23541667, "label": "念珠/十字架特写（手入画握珠）"},
+    {"index": 3, "start_us": 23541667, "end_us": 26166667, "label": "车内司机（络腮胡）"},
+    {"index": 4, "start_us": 26166667, "end_us": 27833333, "label": "车内神父（金发）"},
+    {"index": 5, "start_us": 27833333, "end_us": 31791667, "label": "车内司机"},
+    {"index": 6, "start_us": 31791667, "end_us": 34916667, "label": "车内神父"},
+    {"index": 7, "start_us": 34916667, "end_us": 37958333, "label": "车内司机（手势）"},
+    {"index": 8, "start_us": 37958333, "end_us": 39666667, "label": "车内神父"},
+    {"index": 9, "start_us": 39666667, "end_us": 42125000, "label": "车内司机"},
+    {"index": 10, "start_us": 42125000, "end_us": 45875000, "label": "车内神父"},
+    {"index": 11, "start_us": 45875000, "end_us": 49125000, "label": "车内司机"},
+    {"index": 12, "start_us": 49125000, "end_us": 54000000, "label": "车内神父"},
+    {"index": 13, "start_us": 54000000, "end_us": 55958333, "label": "车内司机（侧脸）"},
+    {"index": 14, "start_us": 55958333, "end_us": 58875000, "label": "车内神父"},
+    {"index": 15, "start_us": 58875000, "end_us": 64333333, "label": "航拍海岸公路→海面（连续摇镜）"}
+  ],
+  "boundaries_us": [
+    14791667,
+    19083333,
+    23541667,
+    26166667,
+    27833333,
+    31791667,
+    34916667,
+    37958333,
+    39666667,
+    42125000,
+    45875000,
+    49125000,
+    54000000,
+    55958333,
+    58875000
+  ],
+  "excluded_candidates_us": [
+    {"timestamp_us": 500000,   "reason": "黑场淡入，非硬切"},
+    {"timestamp_us": 15250000, "reason": "镜头内手部运动"},
+    {"timestamp_us": 34958333, "reason": "紧邻真切点的过渡残差"},
+    {"timestamp_us": 49166667, "reason": "紧邻真切点的过渡残差"},
+    {"timestamp_us": 58916667, "reason": "紧邻真切点的过渡残差"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+ "hypothesis_entities": {
+  "P1": [
+   1,
+   2,
+   5
+  ],
+  "P2": [
+   3,
+   4
+  ]
+ },
+ "ground_truth": {
+  "0": null,
+  "1": "P1",
+  "2": "P2",
+  "3": "P1",
+  "4": "P2",
+  "5": "P1"
+ },
+ "pairwise": {
+  "tp": 1,
+  "tn": 3,
+  "fp": 3,
+  "fn": 3
+ },
+ "pairwise_accuracy": 0.4,
+ "distractor_refused": true
+}

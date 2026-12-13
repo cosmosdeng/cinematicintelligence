@@ -1,0 +1,10 @@
+{
+ "raw_text": "{\"entities\": [{\"entity_id\": \"P1\", \"description\": \"Bald man with a grey beard, wearing a dark shirt, sitting in the driver's seat of a vehicle.\", \"image_indexes\": [1, 2, 5], \"association_basis\": \"Same facial features, bald head, grey beard, and consistent clothing across images 1, 2, and 5.\", \"confidence\": 0.9}, {\"entity_id\": \"P2\", \"description\": \"Man with short blonde hair, wearing a clerical collar and a brown jacket, sitting in the passenger seat.\", \"image_indexes\": [3, 4], \"association_basis\": \"Distinct facial features (blonde hair, clerical collar) and different clothing from P1.\", \"confidence\": 0.95}], \"pairwise_notes\": \"P1 and P2 are distinct individuals. P1 is the bald man with the beard, while P2 is the man with blonde hair and a clerical collar. No ambiguity exists between the two identities in the provided frames.\"}",
+ "resources": {
+  "duration_ms": 14584,
+  "gpu_name": "NVIDIA GeForce RTX 4090",
+  "gpu_mem_allocated_mb": 6550.1,
+  "gpu_mem_peak_mb": 8521.1,
+  "device": "NVIDIA GeForce RTX 4090"
+ }
+}

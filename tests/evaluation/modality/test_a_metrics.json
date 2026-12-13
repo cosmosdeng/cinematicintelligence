@@ -1,0 +1,20 @@
+{
+ "reference_chars": 825,
+ "cer": 0.0364,
+ "wer": 0.0621,
+ "sound_events": [
+  {
+   "event": "silence",
+   "detected": true
+  },
+  {
+   "event": "radio static / stations changing",
+   "detected": false
+  },
+  {
+   "event": "music (quirky instrumental)",
+   "detected": true
+  }
+ ],
+ "sound_event_recall": 0.667
+}
