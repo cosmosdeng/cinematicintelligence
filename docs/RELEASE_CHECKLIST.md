@@ -1,15 +1,21 @@
 # RELEASE_CHECKLIST — 版本发布检查清单（CI-DOC-003）
 
 对应 PRD Phase 8 步骤 10；每项签核（日期/执行人）后方可发布。
+配套：`docs/INSTALL.md`（环境重建）、`docs/BACKUP.md`（备份恢复，§4 恢复演练）、`README.md`。
 
 ## A. 代码与依赖
 
--   [ ] `python -m pytest` 全绿（≥91 项）
--   [ ] `python scripts/environment_check.py` 全绿
--   [ ] 模型 revision 核对 = `f569414674a7452f60352c2981ee68f7c548e7f8`（D-04）
--   [ ] vendor/WeMM-Video commit = `c076ad2b…`，`max_new_tokens=768` 补丁在位
--   [ ] 未升级 torch/transformers/CUDA；未重建 .venv
--   [ ] `.env` 无密钥入库；`git status` 无大媒体/权重/`data/`
+-   [x] `python -m pytest` 全绿（≥91 项）——2026-12-15 实测 93 项全绿（exit=0）
+-   [x] `python scripts/environment_check.py` 全绿——2026-12-15「结果：全部通过」
+      （2 条 PATH ffmpeg/ffprobe WARN 为已知预期，调用一律绝对路径）
+-   [x] 模型 revision 核对 = `f569414674a7452f60352c2981ee68f7c548e7f8`（D-04）
+      ——cache `refs/main` 与 `wemm_adapter.DEFAULT_REVISION` 一致
+-   [x] vendor/WeMM-Video commit = `c076ad2b6b58d5233e5d103f5b0d504755898d1c`，
+      `max_new_tokens=768` 补丁在位（`examples/transformers_video.py:75`）
+-   [x] 未升级 torch/transformers/CUDA；未重建 .venv
+      ——torch 2.10.0+cu129 / transformers 5.2.0（环境检查基线一致）
+-   [x] `.env` 无密钥入库；`git status` 无大媒体/权重/`data/`
+      ——`.env`/`data/`/`vendor/`/`.venv` 均在 `.gitignore`，工作树干净
 
 ## B. PRD §11.4 质量门槛（八项）
 
@@ -24,27 +30,39 @@
 
 ## C. Phase 8 验收五条
 
--   [ ] **长任务不阻塞 API**：`stress_long_video.py` 输出 POST<1s、
-      在跑 GET max<1s（最近记录：POST 12ms / max 15ms）
--   [ ] **失败任务保留上下文**：`test_task_lifecycle.test_failed_run_keeps_context`
-      （error_json 含 stage+traceback；per-stage 产物保留）
--   [ ] **可重试、可取消**：`test_task_lifecycle`（retry 409/202 矩阵、cancel 幂等）
--   [ ] **不重复执行已成功且输入未变的阶段**：`test_stage_cache`（Port 计数断言）
--   [ ] **发布环境可按文档重建**：`docs/INSTALL.md` 走查 + 恢复演练（BACKUP §4）
+-   [x] **长任务不阻塞 API**：2026-12-15 `stress_long_video.py` PASS（20min
+      合成素材，Shot 分析 48.9s / 304 scenes）：POST analysis-runs = 8ms，
+      在跑期间 GET mean=4ms / max=12ms（236 次轮询，均 <1s）
+-   [x] **失败任务保留上下文**：`test_task_lifecycle.test_failed_run_keeps_context_and_partial_artifacts`
+      PASS（error_json 含 stage+traceback；per-stage 产物保留）
+-   [x] **可重试、可取消**：`test_task_lifecycle` PASS（`test_retry_endpoint`
+      409/202 矩阵、`test_cancel_idempotent` 幂等、`test_orphan_run_recovery`）
+-   [x] **不重复执行已成功且输入未变的阶段**：`test_stage_cache` PASS（5 项：
+      命中跳过、输入变更失效、prompt 变更失效、结构化读取、失败不缓存）
+-   [x] **发布环境可按文档重建**：2026-12-15 INSTALL 命令面走查（§3/§5/§7
+      路径与脚本齐全、alembic head `39aa69918808`、Node 22.14/Py 3.12.16）
+      + BACKUP §4 恢复演练（scratch 集群灌 dump：11 张表行数全一致；
+      产物归档 3218 frames + 58 model_outputs 一致；export 双轨修订抽查 OK）
 
 ## D. 文档
 
--   [ ] README 与 INSTALL/BACKUP/RELEASE_CHECKLIST 链接互通
--   [ ] TECHNICAL_DECISIONS 变更记录已更新
--   [ ] 各 CI-EVAL 报告结论与实现一致
+-   [x] README 与 INSTALL/BACKUP/RELEASE_CHECKLIST 链接互通
+      （README §文档链接 ↔ 三份文档"配套"行互指，2026-12-15 补齐）
+-   [x] TECHNICAL_DECISIONS 变更记录已更新（§3 主表补齐 Sprint 4～Phase 8；
+      §9 增 Phase 8 完成行；文档头状态同步 2026-12-15）
+-   [x] 各 CI-EVAL 报告结论与实现一致（抽查 2026-12-15）：CI-EVAL-001
+      阈值 0.15=`DEFAULT_CONFIG.scene_threshold`；CI-EVAL-003
+      `MERGE_THRESHOLD=0.8`=`person_association.py:18`；CI-EVAL-002/004
+      判定（2B 辅助级、确定性优先）与 D-10/D-12 实现拆分一致；
+      报告引用的 tests/evaluation/、tests/annotations/ 产物均在
 
 ## E. 发布记录
 
 | 项 | 值 |
 | --- | --- |
 | 版本 | 0.8.0（Phase 8） |
-| 日期 | |
-| 执行人 | |
-| pytest 数 | |
-| stress 结果 | |
-| 签核 | |
+| 日期 | 2026-12-15 |
+| 执行人 | dengyu（MimoCode 辅助核对） |
+| pytest 数 | 93 passed（exit=0，含 §11.4 门槛相关 10 项专项） |
+| stress 结果 | PASS：POST 8ms；在跑 GET mean=4ms / max=12ms（236 轮询）；20min 素材 Shot 分析 48.9s / 304 scenes |
+| 签核 | A–D 全部签核（2026-12-15）；发布动作（git tag/交付）待用户执行 |

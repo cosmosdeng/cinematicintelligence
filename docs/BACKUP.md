@@ -1,6 +1,7 @@
 # BACKUP — 备份与恢复（CI-DOC-002）
 
 对应 PRD Phase 8 步骤 9；删除语义对应 PRD §12 条 6-7。
+配套：`docs/INSTALL.md`（环境重建）、`docs/RELEASE_CHECKLIST.md`（发布签核）、`README.md`。
 
 ## 1. 备份对象
 

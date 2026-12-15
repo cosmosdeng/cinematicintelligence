@@ -3,8 +3,10 @@
 -   文档编号：CI-DEC-001
 -   对应文档：CI-PRD-001 v0.1、CI-AUDIT-001（`docs/BASELINE_AUDIT.md`）
 -   记录者：MimoCode
--   日期：2026-12-11
--   状态：Sprint 0 决策已获用户批准；Sprint 1 **已完成**（2026-12-11）
+-   日期：2026-12-11（Phase 8 签核更新 2026-12-15）
+-   状态：Sprint 0 决策已获用户批准；Sprint 1–4、Phase 5–7 **已完成**；
+    Phase 8 稳定性/性能/发布 **已签核**（2026-12-15，见
+    `docs/RELEASE_CHECKLIST.md`）
 
 > 本文记录用户确认的技术决策。所有后续实施必须与本文一致；如需变更，
 > 先说明理由并经用户确认，再更新本文。
@@ -101,6 +103,11 @@
 | 2026-12-11 | Sprint 1 完成：便携版 PostgreSQL 18.7（tools/pg-root）、backend 骨架、Alembic 迁移、API 测试 14 项通过、README。新发现：PATH 中 `~/.local/bin/ffmpeg`（6.0-static）遮蔽 `/usr/bin/ffmpeg`（8.0.1），调用须用绝对路径（同类问题见 D-03）。按用户指示暂不 git 提交，仅本地开发。 |
 | 2026-12-11 | Sprint 2 完成：Shot/Scene/Frame/AnalysisRun 模型与迁移（6335df2fe344）、抽帧与场景检测 Adapter（D-07）、分析 Pipeline、时间轴 API、镜头边界评估（CI-EVAL-001，阈值 0.15 F1=1.000 @test.mov）、标注集 tests/annotations/。测试 31 项通过。 |
 | 2026-12-11 | Sprint 3 完成：VideoUnderstandingPort、WeMMTransformersAdapter（D-04 revision 固定）、ModelExecution 迁移（ea43339a56c8，D-09）、结构化输出（JSON+Pydantic+一次修复重试）、scripts/test_wemm_smoke.py 三项冒烟全部通过、资源监控入库。测试 44 项通过。 |
+| 2026-12-11 | Sprint 4 完成：TEST-A/B/C 模态隔离评估（CI-EVAL-002）、人工听写基准 v2、量化脚本、`docs/MODEL_EVALUATION.md`；Adapter 扩展 analyze_audio / include_audio。2B 胜任力判定：辅助/交叉验证路径。 |
+| 2026-12-11 | Phase 5 完成：Entity/EntityOccurrence/Evidence/Observation 模型（迁移 c142ae723b96）、单帧检测+成对比较+保守聚合（D-11）、Visual-only Pipeline、人物关联评估 CI-EVAL-003（pairwise 1.0，0 误/漏关联）。测试 57 项通过。 |
+| 2026-12-11 | Phase 6 完成：Cinematic Analysis Engine（CI-SPEC-001 能力清单、CI-EVAL-004 质量报告）、Shot 字段回填、Sequence 表（迁移 c4d379a5d73e）、整片报告模板渲染。test.mov 实跑 18 次模型调用。 |
+| 2026-12-11 | Phase 7 完成：Annotation 修订模型（迁移 138dc06140c5）、审阅/导出/媒体流 API、React+TS 前端（Vite）四页面、Playwright 走查验收通过。测试 76 项通过。 |
+| 2026-12-15 | Phase 8 完成并签核：D-15 任务生命周期/阶段缓存/per-stage 提交/进程内取消/OOM 注入、超时收编 Settings、logging_config 结构化日志、长视频压测 PASS（POST 8ms / GET max 12ms @20min）、INSTALL/BACKUP/RELEASE_CHECKLIST 交付、恢复演练 11 表对账一致。测试 93 项通过。 |
 
 # 4. Sprint 2 技术决策
 
@@ -225,3 +232,5 @@
     模型超时为"标记+丢弃结果"语义（如实记录）。
 -   OOM：ModelOOMError + 释放模型 + error_json 标注，可 retry（真 OOM
     未跑，注入模拟，用户定口径）。
+
+| 2026-12-15 | Phase 8 完成：task_runner 生命周期统一（cancel/retry/孤儿回收）、阶段缓存+断点续跑（D-15）、超时/并发/OOM 配置化、`logging_config.py` 结构化日志、长视频压测（stress_long_video.py PASS）、INSTALL/BACKUP/RELEASE_CHECKLIST 交付、§11.4 八项门槛全过。测试 93 项通过。 |
