@@ -27,6 +27,38 @@ scripts/dev_up.sh stop       # 全部停止
 ```
 
 首次运行前按 `docs/INSTALL.md` 准备 `.venv`、便携 PG 与前端依赖。
+
+### dev_up.sh 子命令
+
+| 子命令 | 行为 |
+| --- | --- |
+| `start`（默认） | 数据库 → alembic 迁移 → API → 前端，健康检查通过后输出访问地址。幂等（已在运行则跳过）；健康检查失败会回滚本次拉起的进程（数据库保留运行） |
+| `stop` | 停 API/前端/数据库。按进程组停止，防止 vite 等子进程残留占端口 |
+| `status` | 各组件运行状态 + 健康码（pid 文件在 `data/run/`） |
+| `restart` | `stop` 后 `start` |
+| `logs` | 跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务） |
+
+### 组件与端口
+
+| 组件 | 端口 | 说明 |
+| --- | --- | --- |
+| 便携 PostgreSQL | 5432 | 数据目录 `data/db/`；可单独 `scripts/dev_db.sh start\|stop\|status\|psql` |
+| API | 8000 | 文档 `/docs`；健康检查 `GET /api/projects` |
+| 前端 | 5173 | `/api` 代理到 :8000（`frontend/vite.config.ts`） |
+
+日志：`data/logs/{backend,frontend}.log`；PG 日志 `data/db/server.log`。
+
+### 常见问题
+
+-   **「端口被非本脚本进程占用」**：启动会拒绝执行（防止 vite 偷偷换端口）。
+    用 `scripts/dev_up.sh status` 和 `ss -tlnp | grep -E '8000|5173'` 找到残留
+    进程后结束，再启动。
+-   **健康检查超时**：看对应日志末尾定位（通常端口冲突或依赖缺失）。
+    脚本已回滚本次拉起的服务，排因后重跑即可。
+-   **前端 node_modules 缺失**：`start` 自动 `npm install`（首次较慢）。
+-   **本地 curl 调试无响应**：环境有 `http_proxy`，本地请求要加
+    `--noproxy '*'`（见 `docs/INSTALL.md` §8）。
+
 以下为脚本内部逐步等价命令（手动排障用）：
 
 ```bash
@@ -200,6 +232,19 @@ tests/
 -   `docs/RELEASE_CHECKLIST.md` —— 发布签核清单
 -   `scripts/dev_env.sh` —— 统一 CUDA/LD_LIBRARY_PATH 环境
 -   `scripts/stress_long_video.py` —— 长任务不阻塞 API 压测
+
+## 开发流程（分支与 PR）
+
+自 v0.8.0 后改动走 Pull Request，不再直推 `main`：
+
+1.  从 `main` 拉分支，命名：`feat/<简述>`、`fix/<简述>`、`docs/<简述>`、
+    `ci/<简述>`
+2.  本地自测：`python -m pytest` 全绿；改启动/脚本相关时跑
+    `scripts/dev_up.sh start / stop` 确认行为
+3.  推分支并开 PR（模板见 `.github/pull_request_template.md`）；
+    命令行：`gh pr create --fill`（或网页）
+4.  CI（GitHub Actions）绿后评审合并（squash 或 merge commit 均可），
+    删除特性分支
 
 ## 约定
 
