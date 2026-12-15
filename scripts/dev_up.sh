@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # 一键启动/停止 Cinematic Intelligence 开发环境（README §启动步骤 的脚本化）。
 #
-# 用法: scripts/dev_up.sh [start|stop|status|restart|logs|help]
-#   start   （默认）起数据库 + 迁移 + API(:8000) + 前端(:5173)，后台运行并健康检查
+# 用法: scripts/dev_up.sh [start|stop|status|restart|logs|open|help]
+#   start   （默认）起数据库 + 迁移 + API(:$API_PORT) + 前端(:$FRONTEND_PORT)，后台运行并健康检查
 #   stop    停 API/前端/数据库
 #   status  查看各组件运行状态
 #   restart 先 stop 再 start
 #   logs    跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）
+#   open    浏览器打开页面（open [web|api]，默认 web）
 #   help    显示用法（--help / -h 同义）
+#
+# 端口可配置：API_PORT / FRONTEND_PORT 环境变量覆盖默认 8000 / 5173，例如
+#   API_PORT=8100 FRONTEND_PORT=5273 scripts/dev_up.sh start
+# 前端 vite.config.ts 同读这两个变量（/api 代理随 API_PORT 走）。
 #
 # 约定（TECHNICAL_DECISIONS D-03/D-05）：.venv 的 python、便携版 PG、
 # 本地 curl 须绕过 http_proxy（--noproxy '*'，见 docs/INSTALL.md §8）。
@@ -18,21 +23,27 @@ LOG_DIR="$ROOT/data/logs"
 RUN_DIR="$ROOT/data/run"
 BACKEND_PID="$RUN_DIR/backend.pid"
 FRONTEND_PID="$RUN_DIR/frontend.pid"
-API_URL="http://127.0.0.1:8000/api/projects"
-WEB_URL="http://127.0.0.1:5173/"
+API_PORT="${API_PORT:-8000}"
+FRONTEND_PORT="${FRONTEND_PORT:-5173}"
+API_URL="http://127.0.0.1:$API_PORT/api/projects"
+API_DOCS_URL="http://127.0.0.1:$API_PORT/docs"
+WEB_URL="http://127.0.0.1:$FRONTEND_PORT/"
 PY="$ROOT/.venv/bin/python"
 
 curl_() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -m 3 "$@"; }
 
 usage() {
   cat <<EOF
-用法: $0 {start|stop|status|restart|logs|help}
-  start   （默认）起数据库 + 迁移 + API(:8000) + 前端(:5173)，后台运行并健康检查
+用法: $0 {start|stop|status|restart|logs|open|help}
+  start   （默认）起数据库 + 迁移 + API(:$API_PORT) + 前端(:$FRONTEND_PORT)，后台运行并健康检查
   stop    停 API/前端/数据库
   status  查看各组件运行状态
   restart 先 stop 再 start
   logs    跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）
+  open    浏览器打开页面（open [web|api]，默认 web）
   help    显示本帮助（--help / -h 同义）
+
+端口：API_PORT / FRONTEND_PORT 环境变量覆盖默认 8000 / 5173
 EOF
 }
 
@@ -108,23 +119,26 @@ do_start() {
   [ -f "$ROOT/.env" ] || cp "$ROOT/.env.example" "$ROOT/.env"
   (cd "$ROOT" && "$PY" -m alembic -q -c backend/alembic.ini upgrade head)
 
-  echo "== 3/5 API（:8000）=="
-  guard_port API "http://127.0.0.1:8000/docs" "$BACKEND_PID"
+  echo "== 3/5 API（:$API_PORT）=="
+  guard_port API "$API_DOCS_URL" "$BACKEND_PID"
   # dev_env.sh：CUDA_VISIBLE_DEVICES + PG/NPP 的 LD_LIBRARY_PATH
   # shellcheck disable=SC1091
   source "$ROOT/scripts/dev_env.sh" >/dev/null
   spawn backend "$BACKEND_PID" "$LOG_DIR/backend.log" \
-    "$PY" -m uvicorn --app-dir "$ROOT/backend" app.main:app --host 127.0.0.1 --port 8000
+    "$PY" -m uvicorn --app-dir "$ROOT/backend" app.main:app --host 127.0.0.1 --port "$API_PORT"
 
-  echo "== 4/5 前端（:5173）=="
+  echo "== 4/5 前端（:$FRONTEND_PORT）=="
   guard_port 前端 "$WEB_URL" "$FRONTEND_PID"
   if [ ! -d "$ROOT/frontend/node_modules" ]; then
     echo "[frontend] node_modules 缺失，先 npm install（首次较慢）"
     (cd "$ROOT/frontend" && npm install --no-audit --no-fund)
   fi
-  # 直接 exec vite 二进制（npm run dev 会多包一层 npm，TERM 后子进程易残留）
+  # 直接 exec vite 二进制（npm run dev 会多包一层 npm，TERM 后子进程易残留）；
+  # API_PORT/FRONTEND_PORT 传给 vite.config.ts（端口 + /api 代理目标），
+  # --strictPort：端口被占直接失败，不自动换端口（guard 已先拒，双保险）
+  export API_PORT FRONTEND_PORT
   spawn frontend "$FRONTEND_PID" "$LOG_DIR/frontend.log" \
-    "$ROOT/frontend/node_modules/.bin/vite" "$ROOT/frontend"
+    "$ROOT/frontend/node_modules/.bin/vite" "$ROOT/frontend" --strictPort
 
   echo "== 5/5 健康检查 =="
   if ! wait_http API "$API_URL" 30 || ! wait_http 前端 "$WEB_URL" 60; then
@@ -137,7 +151,7 @@ do_start() {
   echo
   echo "启动完成："
   echo "  前端  $WEB_URL"
-  echo "  API   http://127.0.0.1:8000/docs"
+  echo "  API   $API_DOCS_URL"
   echo "  日志  $LOG_DIR/{backend,frontend}.log（scripts/dev_up.sh logs 可跟踪）"
 }
 
@@ -148,7 +162,7 @@ do_stop() {
 }
 
 do_status() {
-  for pair in "backend:$BACKEND_PID:http://127.0.0.1:8000/docs" \
+  for pair in "backend:$BACKEND_PID:$API_DOCS_URL" \
               "frontend:$FRONTEND_PID:$WEB_URL"; do
     local name rest pidfile url
     name="${pair%%:*}"; rest="${pair#*:}"
@@ -162,11 +176,48 @@ do_status() {
   bash "$ROOT/scripts/dev_db.sh" status 2>&1 | tail -1 | sed 's/^/[db] /' || echo "[db] 未运行"
 }
 
+# 浏览器打开 URL：DEV_UP_OPEN_CMD 可覆盖打开命令（测试用 echo，不真开浏览器）；
+# 否则按 wslview / xdg-open / open(macOS) / cmd.exe(WSL) 顺序探测
+open_url() {
+  local url="$1"
+  if [ -n "${DEV_UP_OPEN_CMD:-}" ]; then
+    # shellcheck disable=SC2086
+    $DEV_UP_OPEN_CMD "$url"
+  elif command -v wslview >/dev/null 2>&1; then
+    wslview "$url"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url"
+  elif command -v open >/dev/null 2>&1; then
+    open "$url"
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    cmd.exe /c start "" "$url" >/dev/null 2>&1
+  else
+    echo "未找到可用的浏览器打开命令（wslview/xdg-open/open），请手动访问: $url" >&2
+    return 1
+  fi
+  echo "已打开: $url"
+}
+
+do_open() {
+  local url
+  case "${1:-web}" in
+    web) url="$WEB_URL" ;;
+    api) url="$API_DOCS_URL" ;;
+    *)
+      echo "未知 open 目标: $1（支持 web|api）" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+  open_url "$url"
+}
+
 case "${1:-start}" in
   start)   do_start ;;
   stop)    do_stop ;;
   restart) do_stop; do_start ;;
   status)  do_status ;;
+  open)    do_open "${2:-web}" ;;
   logs)
     # 缺目录/空文件不报错：先补齐再跟随；-F 对日志被删重建自动重试
     mkdir -p "$LOG_DIR"

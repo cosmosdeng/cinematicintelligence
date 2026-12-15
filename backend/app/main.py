@@ -78,9 +78,16 @@ app = create_app()
 
 
 def main() -> None:
+    import os
+
     import uvicorn
 
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=False)
+    uvicorn.run(
+        "app.main:app",
+        host="127.0.0.1",
+        port=int(os.environ.get("API_PORT", "8000")),
+        reload=False,
+    )
 
 
 if __name__ == "__main__":

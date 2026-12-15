@@ -2,8 +2,9 @@
 # dev_up.sh 自动化冒烟测试：把手工验证矩阵固化为可重复执行的一键脚本。
 #
 # 用法: scripts/test_dev_up.sh
-#   依次执行 10 个 case（start 全链路 / 幂等 / status / restart / stop 无残留 /
-#   端口防护 / 失败回滚 / help / logs 空缺文件 / 未知子命令），每项打 PASS/FAIL，
+#   依次执行 12 个 case（start 全链路 / 幂等 / status / restart / stop 无残留 /
+#   端口防护 / 失败回滚 / help / logs 空缺文件 / 未知子命令 / open 子命令 /
+#   端口可配置），每项打 PASS/FAIL，
 #   结尾汇总 N/M，任一失败 exit 1。结束（含失败/中断）自动清理：杀测试哑进程 +
 #   dev_up.sh stop，不留任何残留服务与占端口进程。
 #
@@ -59,7 +60,7 @@ precheck() {
   [ "$ok" = 1 ] || exit 1
 }
 
-# ---- 8 个 case ---------------------------------------------------------------
+# ---- 各 case ----------------------------------------------------------------
 
 case1_start() {
   local name="1 全链路启动" out rc
@@ -163,6 +164,7 @@ case8_help() {
   if [ "$rc" != 0 ]; then fail "$name" "help exit=$rc"; return; fi
   grep -q "用法" <<<"$out" || { fail "$name" "help 缺「用法」"; return; }
   grep -q "logs" <<<"$out" || { fail "$name" "help 缺子命令列表"; return; }
+  grep -q "open" <<<"$out" || { fail "$name" "help 缺 open 子命令"; return; }
   out="$(bash "$DEV_UP" --help 2>&1)"; rc=$?
   if [ "$rc" != 0 ]; then fail "$name" "--help exit=$rc"; return; fi
   grep -q "用法" <<<"$out" || { fail "$name" "--help 缺「用法」"; return; }
@@ -197,6 +199,46 @@ case10_unknown() {
   pass "$name"
 }
 
+case11_open() {
+  local name="11 open 子命令" out rc
+  # DEV_UP_OPEN_CMD=echo：只断言要打开的 URL，不真开浏览器
+  out="$(DEV_UP_OPEN_CMD=echo bash "$DEV_UP" open 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail "$name" "open exit=$rc"; return; fi
+  grep -q "http://127.0.0.1:5173/" <<<"$out" \
+    || { fail "$name" "open 默认目标非前端 URL"; return; }
+  out="$(DEV_UP_OPEN_CMD=echo bash "$DEV_UP" open api 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail "$name" "open api exit=$rc"; return; fi
+  grep -q "http://127.0.0.1:8000/docs" <<<"$out" \
+    || { fail "$name" "open api 非 /docs URL"; return; }
+  out="$(DEV_UP_OPEN_CMD=echo bash "$DEV_UP" open foo 2>&1)"; rc=$?
+  if [ "$rc" = 0 ]; then fail "$name" "open foo exit 0"; return; fi
+  grep -q "未知 open 目标" <<<"$out" || { fail "$name" "输出缺「未知 open 目标」"; return; }
+  pass "$name"
+}
+
+case12_custom_ports() {
+  local name="12 端口可配置" out rc
+  out="$(API_PORT=8100 FRONTEND_PORT=5273 bash "$DEV_UP" start 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail "$name" "自定义端口 start exit=$rc"; return; fi
+  grep -q "启动完成" <<<"$out" || { fail "$name" "输出缺「启动完成」"; return; }
+  grep -q ":8100" <<<"$out" || { fail "$name" "输出未反映自定义 API 端口"; return; }
+  [ "$(http_code http://127.0.0.1:8100/api/projects)" = 200 ] \
+    || { fail "$name" "API :8100 非 200"; return; }
+  [ "$(http_code http://127.0.0.1:5273/)" = 200 ] \
+    || { fail "$name" "前端 :5273 非 200"; return; }
+  # vite /api 代理跟随 API_PORT —— 端口可配置的关键断言
+  [ "$(http_code http://127.0.0.1:5273/api/projects)" = 200 ] \
+    || { fail "$name" ":5273 代理 /api 非 200（代理未跟随 API_PORT）"; return; }
+  if port_listening 8000 || port_listening 5173; then
+    fail "$name" "自定义端口启动后默认端口 8000/5173 仍被监听"; return
+  fi
+  bash "$DEV_UP" stop >/dev/null 2>&1
+  if port_listening 8100 || port_listening 5273; then
+    fail "$name" "stop 后 8100/5273 仍有监听"; return
+  fi
+  pass "$name"
+}
+
 # ---- 主流程 -----------------------------------------------------------------
 
 precheck
@@ -211,6 +253,8 @@ case7_rollback
 case8_help
 case9_logs_robust
 case10_unknown
+case11_open
+case12_custom_ports
 
 echo
 echo "通过 $PASS/$((PASS + FAIL))"
