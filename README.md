@@ -1,5 +1,7 @@
 # Cinematic Intelligence
 
+[![CI](https://github.com/cosmosdeng/cinematicintelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/cosmosdeng/cinematicintelligence/actions/workflows/ci.yml)
+
 影视素材理解与分析系统（Backend）。产品需求见 `docs/PRD.md`（CI-PRD-001）。
 
 当前进度：**Phase 8（稳定性、性能与发布）**——任务生命周期（cancel/retry/
