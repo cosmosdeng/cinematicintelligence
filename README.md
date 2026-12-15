@@ -19,6 +19,17 @@
 ```bash
 cd ~/CinematicIntelligence
 
+# 一键启动：数据库 + 迁移 + API(:8000) + 前端(:5173)，并做健康检查
+scripts/dev_up.sh            # 等价 scripts/dev_up.sh start
+scripts/dev_up.sh status     # 查看各组件状态
+scripts/dev_up.sh logs       # 跟踪 API/前端日志
+scripts/dev_up.sh stop       # 全部停止
+```
+
+首次运行前按 `docs/INSTALL.md` 准备 `.venv`、便携 PG 与前端依赖。
+以下为脚本内部逐步等价命令（手动排障用）：
+
+```bash
 # 1. 激活环境（D-03：一律用 .venv 的 python，禁用 python3）
 source .venv/bin/activate
 
@@ -36,6 +47,9 @@ python -m alembic -c backend/alembic.ini upgrade head
 
 # 6. 启动 API（http://127.0.0.1:8000 ，文档 /docs）
 cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 7. 另开终端启动前端（http://127.0.0.1:5173 ，/api 代理到 :8000）
+cd frontend && npm install && npm run dev
 ```
 
 ## 运行测试
