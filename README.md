@@ -23,6 +23,7 @@ cd ~/CinematicIntelligence
 scripts/dev_up.sh            # 等价 scripts/dev_up.sh start
 scripts/dev_up.sh status     # 查看各组件状态
 scripts/dev_up.sh logs       # 跟踪 API/前端日志
+scripts/dev_up.sh open       # 浏览器打开前端（open api 开 API 文档）
 scripts/dev_up.sh stop       # 全部停止
 ```
 
@@ -37,6 +38,7 @@ scripts/dev_up.sh stop       # 全部停止
 | `status` | 各组件运行状态 + 健康码（pid 文件在 `data/run/`） |
 | `restart` | `stop` 后 `start` |
 | `logs` | 跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）；日志目录/文件缺失自动补空文件，不报错 |
+| `open` | 浏览器打开页面：`open`（默认前端）或 `open api`（API 文档 `/docs`） |
 | `help` | 显示用法（`--help` / `-h` 同义） |
 
 `scripts/test_dev_up.sh`  # dev_up.sh 冒烟测试（本地跑，会接管并复原环境）
@@ -48,6 +50,13 @@ scripts/dev_up.sh stop       # 全部停止
 | 便携 PostgreSQL | 5432 | 数据目录 `data/db/`；可单独 `scripts/dev_db.sh start\|stop\|status\|psql` |
 | API | 8000 | 文档 `/docs`；健康检查 `GET /api/projects` |
 | 前端 | 5173 | `/api` 代理到 :8000（`frontend/vite.config.ts`） |
+
+API/前端端口可用环境变量覆盖（默认 8000/5173），`frontend/vite.config.ts`
+同读这两个变量，`/api` 代理随 `API_PORT` 走：
+
+```bash
+API_PORT=8100 FRONTEND_PORT=5273 scripts/dev_up.sh start
+```
 
 日志：`data/logs/{backend,frontend}.log`；PG 日志 `data/db/server.log`。
 
