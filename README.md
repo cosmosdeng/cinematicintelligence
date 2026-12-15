@@ -36,7 +36,8 @@ scripts/dev_up.sh stop       # 全部停止
 | `stop` | 停 API/前端/数据库。按进程组停止，防止 vite 等子进程残留占端口 |
 | `status` | 各组件运行状态 + 健康码（pid 文件在 `data/run/`） |
 | `restart` | `stop` 后 `start` |
-| `logs` | 跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务） |
+| `logs` | 跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）；日志目录/文件缺失自动补空文件，不报错 |
+| `help` | 显示用法（`--help` / `-h` 同义） |
 
 `scripts/test_dev_up.sh`  # dev_up.sh 冒烟测试（本地跑，会接管并复原环境）
 

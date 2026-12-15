@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # 一键启动/停止 Cinematic Intelligence 开发环境（README §启动步骤 的脚本化）。
 #
-# 用法: scripts/dev_up.sh [start|stop|status|restart|logs]
+# 用法: scripts/dev_up.sh [start|stop|status|restart|logs|help]
 #   start   （默认）起数据库 + 迁移 + API(:8000) + 前端(:5173)，后台运行并健康检查
 #   stop    停 API/前端/数据库
 #   status  查看各组件运行状态
 #   restart 先 stop 再 start
 #   logs    跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）
+#   help    显示用法（--help / -h 同义）
 #
 # 约定（TECHNICAL_DECISIONS D-03/D-05）：.venv 的 python、便携版 PG、
 # 本地 curl 须绕过 http_proxy（--noproxy '*'，见 docs/INSTALL.md §8）。
@@ -22,6 +23,18 @@ WEB_URL="http://127.0.0.1:5173/"
 PY="$ROOT/.venv/bin/python"
 
 curl_() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -m 3 "$@"; }
+
+usage() {
+  cat <<EOF
+用法: $0 {start|stop|status|restart|logs|help}
+  start   （默认）起数据库 + 迁移 + API(:8000) + 前端(:5173)，后台运行并健康检查
+  stop    停 API/前端/数据库
+  status  查看各组件运行状态
+  restart 先 stop 再 start
+  logs    跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务）
+  help    显示本帮助（--help / -h 同义）
+EOF
+}
 
 is_running() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
 
@@ -154,9 +167,18 @@ case "${1:-start}" in
   stop)    do_stop ;;
   restart) do_stop; do_start ;;
   status)  do_status ;;
-  logs)    exec tail -f "$LOG_DIR/backend.log" "$LOG_DIR/frontend.log" ;;
+  logs)
+    # 缺目录/空文件不报错：先补齐再跟随；-F 对日志被删重建自动重试
+    mkdir -p "$LOG_DIR"
+    touch "$LOG_DIR/backend.log" "$LOG_DIR/frontend.log"
+    exec tail -F "$LOG_DIR/backend.log" "$LOG_DIR/frontend.log"
+    ;;
+  help|-h|--help)
+    usage
+    ;;
   *)
-    echo "用法: $0 {start|stop|status|restart|logs}" >&2
+    echo "未知子命令: $1" >&2
+    usage >&2
     exit 1
     ;;
 esac

@@ -2,10 +2,10 @@
 # dev_up.sh 自动化冒烟测试：把手工验证矩阵固化为可重复执行的一键脚本。
 #
 # 用法: scripts/test_dev_up.sh
-#   依次执行 8 个 case（start 全链路 / 幂等 / status / restart / stop 无残留 /
-#   端口防护 / 失败回滚 / 未知子命令），每项打 PASS/FAIL，结尾汇总 N/M，
-#   任一失败 exit 1。结束（含失败/中断）自动清理：杀测试哑进程 + dev_up.sh stop，
-#   不留任何残留服务与占端口进程。
+#   依次执行 10 个 case（start 全链路 / 幂等 / status / restart / stop 无残留 /
+#   端口防护 / 失败回滚 / help / logs 空缺文件 / 未知子命令），每项打 PASS/FAIL，
+#   结尾汇总 N/M，任一失败 exit 1。结束（含失败/中断）自动清理：杀测试哑进程 +
+#   dev_up.sh stop，不留任何残留服务与占端口进程。
 #
 # 约定：
 # - 黑盒调用 scripts/dev_up.sh，不改其本体；仅本地跑，不进 CI
@@ -157,11 +157,43 @@ EOF
   pass "$name"
 }
 
-case8_unknown() {
-  local name="8 未知子命令" out rc
+case8_help() {
+  local name="8 help 与 --help" out rc
+  out="$(bash "$DEV_UP" help 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail "$name" "help exit=$rc"; return; fi
+  grep -q "用法" <<<"$out" || { fail "$name" "help 缺「用法」"; return; }
+  grep -q "logs" <<<"$out" || { fail "$name" "help 缺子命令列表"; return; }
+  out="$(bash "$DEV_UP" --help 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then fail "$name" "--help exit=$rc"; return; fi
+  grep -q "用法" <<<"$out" || { fail "$name" "--help 缺「用法」"; return; }
+  pass "$name"
+}
+
+case9_logs_robust() {
+  local name="9 logs 空/缺文件不报错" out rc logbak
+  # 把 data/logs 整个移开，模拟从未启动（无目录/无文件）
+  logbak="$ROOT/data/logs.test_bak.$$"
+  rm -rf "$logbak"
+  [ -e "$ROOT/data/logs" ] && mv "$ROOT/data/logs" "$logbak"
+  out="$(timeout 2 bash "$DEV_UP" logs 2>&1)"; rc=$?
+  rm -rf "$ROOT/data/logs"
+  [ -e "$logbak" ] && mv "$logbak" "$ROOT/data/logs"
+  # tail -F 会一直挂着等新数据 → 被 timeout 杀掉得 124；
+  # 若缺文件直接报错退出则是 1（tail -f）或虽 124 但 stderr 带 cannot open
+  if [ "$rc" != 124 ]; then fail "$name" "exit=$rc（期望 124=被 timeout 终止）"; return; fi
+  if grep -qi "no such file\|cannot open" <<<"$out"; then
+    fail "$name" "输出含缺文件报错"; return
+  fi
+  pass "$name"
+}
+
+case10_unknown() {
+  local name="10 未知子命令提示" out rc
   out="$(bash "$DEV_UP" foo 2>&1)"; rc=$?
   if [ "$rc" = 0 ]; then fail "$name" "未知子命令 exit 0"; return; fi
+  grep -q "未知子命令" <<<"$out" || { fail "$name" "输出缺「未知子命令」"; return; }
   grep -q "用法" <<<"$out" || { fail "$name" "输出缺「用法」"; return; }
+  grep -q "start" <<<"$out" || { fail "$name" "输出缺子命令列表"; return; }
   pass "$name"
 }
 
@@ -176,7 +208,9 @@ case4_restart
 case5_stop
 case6_port_guard
 case7_rollback
-case8_unknown
+case8_help
+case9_logs_robust
+case10_unknown
 
 echo
 echo "通过 $PASS/$((PASS + FAIL))"
