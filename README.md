@@ -38,6 +38,8 @@ scripts/dev_up.sh stop       # 全部停止
 | `restart` | `stop` 后 `start` |
 | `logs` | 跟踪 API 与前端日志（Ctrl-C 退出跟踪，不影响服务） |
 
+`scripts/test_dev_up.sh`  # dev_up.sh 冒烟测试（本地跑，会接管并复原环境）
+
 ### 组件与端口
 
 | 组件 | 端口 | 说明 |
