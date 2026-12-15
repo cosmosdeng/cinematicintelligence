@@ -7,12 +7,14 @@ OUT="${1:-$ROOT/backups}"
 TS="$(date +%Y%m%d-%H%M%S)"
 PGROOT="$ROOT/tools/pg-root"
 PSQL="$PGROOT/usr/lib/postgresql/18/bin/pg_dumpall"
+PORT="${PGPORT:-5432}"
+PGUSER="${PGUSER:-${USER:-dengyu}}"
 export LD_LIBRARY_PATH="$PGROOT/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 mkdir -p "$OUT"
 
 echo "[1/2] pg_dumpall → $OUT/db_$TS.sql.gz"
-"$PSQL" -h "$ROOT/data/db" -p 5432 -U "${USER:-dengyu}" | gzip > "$OUT/db_$TS.sql.gz"
+"$PSQL" -h "$ROOT/data/db" -p "$PORT" -U "$PGUSER" | gzip > "$OUT/db_$TS.sql.gz"
 
 echo "[2/2] 归档 data/frames + data/model_outputs"
 tar czf "$OUT/data_artifacts_$TS.tar.gz" \
