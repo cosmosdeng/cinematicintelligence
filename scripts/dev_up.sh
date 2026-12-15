@@ -47,7 +47,16 @@ usage() {
 EOF
 }
 
-is_running() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
+# pid 复用防护：存活还须 cmdline 含项目路径才算本脚本进程，
+# 避免 stale pid 文件在 pid 被系统复用后误杀无关进程
+pid_owned() {
+  local pid="$1" cmd
+  kill -0 "$pid" 2>/dev/null || return 1
+  cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || return 1
+  [[ "$cmd" == *"$ROOT"* ]]
+}
+
+is_running() { [ -f "$1" ] && pid_owned "$(cat "$1")"; }
 
 # 后台启动并自写 pid（setsid 脱离终端；bash -c 内 echo $$ 再 exec，pid 即最终进程）
 spawn() {
@@ -57,20 +66,36 @@ spawn() {
     return 0
   fi
   mkdir -p "$(dirname "$pidfile")" "$(dirname "$logfile")"
+  # shellcheck disable=SC2016  # $$ 须在子 shell 展开，此处单引号是有意的
   setsid bash -c 'echo $$ > "$1"; shift; exec "$@"' bash "$pidfile" "$@" \
     > "$logfile" 2>&1 < /dev/null &
   disown || true
+  # 等 pid 文件落盘（正常毫秒级），避免紧接着的 stop/status 查不到进程
+  for _ in $(seq 1 20); do
+    [ -s "$pidfile" ] && break
+    sleep 0.1
+  done
   echo "[$name] 启动中 → $logfile"
 }
 
 stop_one() {
   local name="$1" pidfile="$2"
-  if ! is_running "$pidfile"; then
+  if [ ! -f "$pidfile" ]; then
+    echo "[$name] 未在运行"
+    return 0
+  fi
+  local pid; pid="$(cat "$pidfile")"
+  if ! kill -0 "$pid" 2>/dev/null; then
     echo "[$name] 未在运行"
     rm -f "$pidfile"
     return 0
   fi
-  local pid; pid="$(cat "$pidfile")"
+  if ! pid_owned "$pid"; then
+    # stale pid 文件：该 pid 已被无关进程复用，绝不能连进程组一起杀
+    echo "[$name] pid $pid 已被无关进程复用，跳过并清理 pid 文件"
+    rm -f "$pidfile"
+    return 0
+  fi
   # spawn 用 setsid → pid 即会话首进程；负号向整进程组发信号，
   # 防止 npm/vite 等子进程残留占端口
   kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
@@ -84,11 +109,17 @@ stop_one() {
 }
 
 wait_http() {
-  local name="$1" url="$2" tries="$3"
+  local name="$1" url="$2" tries="$3" pidfile="$4"
   for _ in $(seq 1 "$tries"); do
     if [ "$(curl_ "$url")" = "200" ]; then
       echo "[$name] 就绪: $url"
       return 0
+    fi
+    # 进程已死（启动即崩/端口非法等）→ 不再空等健康检查超时，快进到回滚
+    # pid 文件尚未落盘时（spawn 刚起）继续等，不误判
+    if [ -s "$pidfile" ] && ! pid_owned "$(cat "$pidfile")"; then
+      echo "[$name] 进程已退出（pid $(cat "$pidfile")，日志见 $LOG_DIR）" >&2
+      return 1
     fi
     sleep 1
   done
@@ -96,11 +127,17 @@ wait_http() {
   return 1
 }
 
-# 端口有任何 HTTP 响应但不是本脚本起的进程（如残留）→ 拒绝启动，避免 vite 偷偷换端口
-# 注意用 != 000 判定占用：目录路径可被 301 重定向，精确判 200 会漏
+# 端口被任何非本脚本进程占用（含纯 TCP 占坑、无 HTTP 响应的）→ 拒绝启动，
+# 避免 vite 偷偷换端口或等到健康检查超时才回滚。
+# 先 ss 看 LISTEN（快拒），再 HTTP 探测兜底（!= 000 判占用：目录路径可 301）。
 guard_port() {
-  local name="$1" url="$2" pidfile="$3"
-  if ! is_running "$pidfile" && [ "$(curl_ "$url")" != "000" ]; then
+  local name="$1" port="$2" url="$3" pidfile="$4"
+  is_running "$pidfile" && return 0
+  if command -v ss >/dev/null 2>&1 && ss -tln 2>/dev/null | grep -qE ":$port([^0-9]|$)"; then
+    echo "[$name] 端口被非本脚本进程占用（:$port 已有 LISTEN），请先排查后再启动" >&2
+    exit 1
+  fi
+  if [ "$(curl_ "$url")" != "000" ]; then
     echo "[$name] 端口被非本脚本进程占用（$url 有响应），请先排查后再启动" >&2
     exit 1
   fi
@@ -120,7 +157,7 @@ do_start() {
   (cd "$ROOT" && "$PY" -m alembic -q -c backend/alembic.ini upgrade head)
 
   echo "== 3/5 API（:$API_PORT）=="
-  guard_port API "$API_DOCS_URL" "$BACKEND_PID"
+  guard_port API "$API_PORT" "$API_DOCS_URL" "$BACKEND_PID"
   # dev_env.sh：CUDA_VISIBLE_DEVICES + PG/NPP 的 LD_LIBRARY_PATH
   # shellcheck disable=SC1091
   source "$ROOT/scripts/dev_env.sh" >/dev/null
@@ -128,7 +165,7 @@ do_start() {
     "$PY" -m uvicorn --app-dir "$ROOT/backend" app.main:app --host 127.0.0.1 --port "$API_PORT"
 
   echo "== 4/5 前端（:$FRONTEND_PORT）=="
-  guard_port 前端 "$WEB_URL" "$FRONTEND_PID"
+  guard_port 前端 "$FRONTEND_PORT" "$WEB_URL" "$FRONTEND_PID"
   if [ ! -d "$ROOT/frontend/node_modules" ]; then
     echo "[frontend] node_modules 缺失，先 npm install（首次较慢）"
     (cd "$ROOT/frontend" && npm install --no-audit --no-fund)
@@ -141,7 +178,8 @@ do_start() {
     "$ROOT/frontend/node_modules/.bin/vite" "$ROOT/frontend" --strictPort
 
   echo "== 5/5 健康检查 =="
-  if ! wait_http API "$API_URL" 30 || ! wait_http 前端 "$WEB_URL" 60; then
+  if ! wait_http API "$API_URL" 30 "$BACKEND_PID" \
+     || ! wait_http 前端 "$WEB_URL" 60 "$FRONTEND_PID"; then
     echo "启动失败，回滚已拉起的服务（数据库保留运行）" >&2
     stop_one frontend "$FRONTEND_PID"
     stop_one backend "$BACKEND_PID"

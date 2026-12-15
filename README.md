@@ -41,7 +41,8 @@ scripts/dev_up.sh stop       # 全部停止
 | `open` | 浏览器打开页面：`open`（默认前端）或 `open api`（API 文档 `/docs`） |
 | `help` | 显示用法（`--help` / `-h` 同义） |
 
-`scripts/test_dev_up.sh`  # dev_up.sh 冒烟测试（本地跑，会接管并复原环境）
+`scripts/test_dev_up.sh`  # dev_up.sh 冒烟测试（本地跑，会接管并复原环境，
+                           # 含数据库；之后跑 pytest 先 scripts/dev_db.sh start）
 
 ### 组件与端口
 
@@ -63,10 +64,12 @@ API_PORT=8100 FRONTEND_PORT=5273 scripts/dev_up.sh start
 ### 常见问题
 
 -   **「端口被非本脚本进程占用」**：启动会拒绝执行（防止 vite 偷偷换端口）。
+    纯 TCP 占坑（无 HTTP 响应）也拦，且瞬时判定、不等健康检查超时。
     用 `scripts/dev_up.sh status` 和 `ss -tlnp | grep -E '8000|5173'` 找到残留
     进程后结束，再启动。
--   **健康检查超时**：看对应日志末尾定位（通常端口冲突或依赖缺失）。
-    脚本已回滚本次拉起的服务，排因后重跑即可。
+-   **健康检查超时**：看对应日志末尾定位（通常依赖缺失或配置错误）。
+    被拉起的进程若已崩溃会立即中止健康检查并回滚（不空等超时）；
+    回滚已覆盖本次拉起的服务，排因后重跑即可。
 -   **前端 node_modules 缺失**：`start` 自动 `npm install`（首次较慢）。
 -   **本地 curl 调试无响应**：环境有 `http_proxy`，本地请求要加
     `--noproxy '*'`（见 `docs/INSTALL.md` §8）。
