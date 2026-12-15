@@ -93,7 +93,11 @@ def test_oom_marks_failed_and_keeps_context(tmp_path: Path):
 
 
 def test_adapter_oom_releases_model():
-    """真适配器路径：generate 抛 OOM → ModelOOMError 且模型被释放。"""
+    """真适配器路径：generate 抛 OOM → ModelOOMError 且模型被释放。
+
+    需要 torch（_generate 走真实推理路径）；CI 不装 ML 栈时跳过（D-10 懒加载）。
+    """
+    pytest.importorskip("torch")
     adapter = WeMMTransformersAdapter()
     adapter._processor = object()
     adapter._model = object()
