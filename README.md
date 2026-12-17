@@ -19,6 +19,7 @@
   它只在收到用户手动发送的 FilmSens 结果后启动；Run 清单与导出带
   `understanding_engine: FilmMind`。
 
+完整的当前架构、运行进度与设计决策见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；
 命名、边界与数据流见 [`docs/COMPONENTS.md`](docs/COMPONENTS.md)；FilmSens 启动见
 `scripts/filmsens_up.sh` / `scripts\filmsens_up.ps1`，交接合同见
 [`docs/FILMSENS_INTEGRATION.md`](docs/FILMSENS_INTEGRATION.md)。
