@@ -152,6 +152,31 @@ function Initialize-ChildEnvironment {
     $env:TEST_DATABASE_URL = "postgresql+psycopg://$pgUser@127.0.0.1:$pgPort/cinematic_intelligence_test"
     $env:FFMPEG_PATH = $ffmpeg
     $env:FFPROBE_PATH = $ffprobe
+    # The native Windows WeMM cache is complete: avoid slow HuggingFace HEAD
+    # checks (and read-only cache probes) on every model load. Set explicitly to
+    # 0 before launching when testing an online model download instead.
+    $wemmRevision = "f569414674a7452f60352c2981ee68f7c548e7f8"
+    $wemmSnapshot = Join-Path $env:USERPROFILE ".cache\huggingface\hub\models--tencent--WeMM-Video-2B\snapshots\$wemmRevision\config.json"
+    if (-not $env:HF_HUB_OFFLINE -and (Test-Path -LiteralPath $wemmSnapshot -PathType Leaf)) {
+        $env:HF_HUB_OFFLINE = "1"
+        $env:TRANSFORMERS_OFFLINE = "1"
+        # trust_remote_code caches compiled/copied modules here. Keep it in the
+        # workspace so a sandboxed backend can write it (the user-home cache may be read-only).
+        $env:HF_MODULES_CACHE = Join-Path $Root "data\hf-modules"
+        New-Item -ItemType Directory -Force -Path $env:HF_MODULES_CACHE | Out-Null
+        Write-Host "[env] FilmMind WeMM cache=local/offline"
+    }
+    # TorchCodec needs shared FFmpeg DLLs (the CLI path above may be a static build).
+    # tools\ is Git-ignored; without it backend/FilmMind keeps working with its old paths.
+    $sharedRoot = Join-Path $Root "tools\ffmpeg-shared"
+    if (Test-Path -LiteralPath $sharedRoot) {
+        $sharedDll = Get-ChildItem -LiteralPath $sharedRoot -Recurse -Filter "avcodec-*.dll" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Directory.Name -eq "bin" } | Select-Object -First 1
+        if ($sharedDll) {
+            $env:PATH = "$($sharedDll.DirectoryName);$env:PATH"
+            Write-Host "[env] torchcodec ffmpeg shared=$($sharedDll.DirectoryName)"
+        }
+    }
     $env:DATA_DIR = (Join-Path $Root "data")
     $env:API_PORT = "$ApiPort"
     $env:FRONTEND_PORT = "$FrontendPort"

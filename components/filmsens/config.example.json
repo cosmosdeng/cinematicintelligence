@@ -2,7 +2,7 @@
   "_comment": "FilmSens 独立组件配置。scripts/filmsens_up.sh 会复制到 data/filmsens/config.json，也可用 FILMSENS_CONFIG 指定。",
   "projects_dir": "../../data/filmsens/projects",
   "model": {
-    "_comment": "默认 heuristic 不调用外部模型且明确标记 unavailable；改成 openai_compatible 可接 Ollama 等 OpenAI 兼容服务。",
+    "_comment": "历史独立实验字段，不参与 FilmSens 解析或发送给 FilmMind 的流程。语义视觉模型统一由 FilmMind 提供。",
     "provider": "heuristic",
     "base_url": "http://127.0.0.1:11434/v1",
     "api_key": "ollama",
@@ -12,7 +12,7 @@
     "sample_frames": 3
   },
   "integration": {
-    "_comment": "一键发送到 CI 的目标地址；media_uri 为 null 时用项目登记的源视频路径，跨 Windows/WSL 时可显式覆盖。",
+    "_comment": "用户点击「发送给 FilmMind」时经 CI 平台导入的目标地址；media_uri 为 null 时用项目登记的源视频路径。",
     "ci_url": "http://127.0.0.1:8000",
     "ci_token": "",
     "send_timeout_seconds": 30,
@@ -26,7 +26,7 @@
       "task": "transcribe"
     },
     "shot_detection": {
-      "_comment": "默认 OmniShotCut v1.5（需要 uv + CUDA 环境 + 本地 checkpoint）；无 GPU/权重时可切换 provider=frame_diff 使用内置 OpenCV。",
+      "_comment": "视觉层解析：默认 OmniShotCut v1.5（需要 uv + CUDA 环境 + 本地 checkpoint）；无 GPU/权重时可切换 provider=frame_diff 使用内置 OpenCV。",
       "provider": "omnishotcut",
       "frame_step": 1,
       "diff_threshold": 0.08,

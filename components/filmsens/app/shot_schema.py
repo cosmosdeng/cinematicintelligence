@@ -21,6 +21,7 @@ class FieldStatus(str, Enum):
     UNKNOWN = "unknown"
     UNAVAILABLE = "unavailable"
     HUMAN_EDITED = "human_edited"
+    DELEGATED = "delegated_to_filmind"
 
 
 class Timecode(BaseModel):
@@ -164,6 +165,10 @@ class Shot(BaseModel):
     transcription: Dict[str, Any] = Field(default_factory=dict)
     detector_source: str = "frame_diff"
     detection_verification: Dict[str, Any] = Field(default_factory=dict)
+    # FilmSens parsing status (structure/keyframes/transcript) is independent
+    # from semantic understanding, which is owned by FilmMind.
+    parse_status: str = "pending"
+    semantic_status: str = "delegated_to_filmind"
     analysis_status: str = "pending"
     analysis_errors: List[str] = Field(default_factory=list)
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())

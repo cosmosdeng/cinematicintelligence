@@ -32,7 +32,8 @@
     .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
     .status { width: 100%; font-size: 12px; color: var(--accent); min-height: 18px; }
     .status.error { color: var(--danger); }
-    .layout { display: grid; grid-template-columns: 270px minmax(420px, 1fr) 330px; height: calc(100vh - 82px); min-height: 620px; }
+    .layout { display: grid; grid-template-columns: 270px minmax(420px, 1fr); height: calc(100vh - 82px); min-height: 620px; }
+    [hidden] { display: none !important; }
     .panel { background: var(--panel); border-right: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; }
     .panel:last-child { border-right: 0; border-left: 1px solid var(--line); }
     .panel-title { padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
@@ -81,6 +82,26 @@
     .ask-row input { flex: 1; min-width: 0; }
     .empty { color: var(--muted); padding: 16px; text-align: center; }
     h4 { margin: 14px 16px 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+    #consoleBtn { position: relative; }
+    #consoleBadge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 10px; background: #243043; color: var(--muted); font-size: 11px; line-height: 17px; text-align: center; }
+    #consoleBadge.has-error { background: #4c1d1d; color: #fecaca; }
+    #consolePanel { display: none; position: fixed; left: 16px; right: 16px; bottom: 0; height: 230px; z-index: 70; flex-direction: column; background: #080c13f2; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 26px #0008; }
+    #consolePanel.open { display: flex; }
+    .console-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    .console-head strong { font-size: 12px; white-space: nowrap; }
+    .console-head .console-summary { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .console-head label { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .console-head input[type="checkbox"] { width: auto; padding: 0; margin: 0; }
+    .console-head button { padding: 2px 8px; font-size: 11px; }
+    .console-body { flex: 1; overflow-y: auto; padding: 5px 10px 10px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; }
+    .console-line { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid #141c29; align-items: flex-start; }
+    .console-time { flex: 0 0 88px; color: #64748b; white-space: nowrap; }
+    .console-source { flex: 0 0 58px; color: #93c5fd; white-space: nowrap; }
+    .console-msg { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; }
+    .console-line.debug .console-msg { color: #8290a5; }
+    .console-line.warn .console-msg { color: #fbbf24; }
+    .console-line.error .console-msg { color: #fca5a5; }
+    body.console-open #toast { bottom: 244px; }
   </style>
 </head>
 <body>
@@ -89,16 +110,17 @@
     <select id="projectSelect"><option value="">选择已有项目…</option></select>
     <input id="videoPath" placeholder="本地视频绝对路径，例如 C:\Videos\test.mp4">
     <button id="createBtn">创建项目</button>
-    <button id="detectBtn" disabled>镜头检测</button>
-    <button id="analyzeBtn" disabled>叙事分析</button>
-    <button id="validateBtn" disabled>证据校验</button>
-    <button id="exportBtn" disabled>导出 Markdown</button>
-    <button id="exportCsvBtn" disabled>导出 CSV</button>
-    <button id="exportHtmlBtn" disabled>HTML 报告</button>
-    <button id="exportScriptBtn" disabled>结构化剧本</button>
-    <button id="sendCiBtn" disabled>发送到 CI</button>
+    <button id="detectBtn" disabled>解析视频</button>
+    <button id="analyzeBtn" disabled hidden>叙事分析</button>
+    <button id="validateBtn" disabled hidden>证据校验</button>
+    <button id="exportBtn" disabled hidden>导出 Markdown</button>
+    <button id="exportCsvBtn" disabled>导出镜头表</button>
+    <button id="exportHtmlBtn" disabled hidden>HTML 报告</button>
+    <button id="exportScriptBtn" disabled hidden>结构化剧本</button>
+    <button id="sendCiBtn" disabled>发送给 FilmMind</button>
+    <button id="consoleBtn" type="button" title="打开运行日志 Console" aria-expanded="false">Console <span id="consoleBadge">0</span></button>
     <div class="meta" id="projectMeta">未创建项目</div>
-    <div class="status" id="status">就绪。接入模型请编辑 config.json。</div>
+    <div class="status" id="status">就绪。FilmSens 完成视觉/听觉层解析后，手动发送给 FilmMind 理解。</div>
   </header>
 
   <main class="layout">
@@ -117,12 +139,12 @@
         <div class="timeline" id="timeline"><div class="timeline-track"></div><div id="markers"></div></div>
       </div>
       <div class="panel" style="border:0">
-        <div class="detail-head" id="detailHead">选择一个镜头查看字段级分析结果</div>
-        <div class="scroll" id="detailContent"><div class="empty">镜头参数、语义、声音、剪辑、情感与证据在此显示</div></div>
+        <div class="detail-head" id="detailHead">选择一个镜头查看视觉/听觉解析结果</div>
+        <div class="scroll" id="detailContent"><div class="empty">镜头时间码、关键帧、低层视觉测量、音频特征与转写在此显示</div></div>
       </div>
     </section>
 
-    <aside class="panel">
+    <aside class="panel" hidden>
       <div class="panel-title">电影理解 Agent <small>仅引用已检索镜头</small></div>
       <div class="agent-chat" id="chat"><div class="msg">提问示例：这段剪辑如何建立紧张感？男主角何时开始怀疑？</div></div>
       <div class="ask-row">
@@ -132,17 +154,101 @@
     </aside>
   </main>
   <div id="toast"></div>
+  <section id="consolePanel" aria-label="运行日志 Console">
+    <div class="console-head">
+      <strong>运行日志 · Console</strong>
+      <span class="console-summary" id="consoleSummary">正在等待运行日志…</span>
+      <label><input type="checkbox" id="consoleAuto" checked>自动滚动</label>
+      <button type="button" id="consoleClear">清空</button>
+      <button type="button" id="consoleClose">收起</button>
+    </div>
+    <div class="console-body" id="consoleBody" role="log" aria-live="polite"></div>
+  </section>
 
   <script>
     const $ = id => document.getElementById(id);
     const state = { projectId: null, shots: [], current: null, characters: [], causality: [] };
+    const consoleState = { entries: [], serverCursor: 0, maxEntries: 600 };
 
     function esc(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
+    function formatLogArg(value) {
+      if (value instanceof Error) return value.stack || value.message;
+      if (typeof value === 'string') return value;
+      try { return JSON.stringify(value); } catch (e) { return String(value); }
+    }
+    function formatLogTime(value) {
+      const date = value ? new Date(value) : new Date();
+      if (Number.isNaN(date.getTime())) return '--:--:--';
+      return date.toLocaleTimeString('zh-CN', { hour12: false }) + '.' + String(date.getMilliseconds()).padStart(3, '0');
+    }
+    function updateConsoleChrome() {
+      const errors = consoleState.entries.filter(item => item.level === 'error').length;
+      $('consoleBadge').textContent = String(consoleState.entries.length);
+      $('consoleBadge').classList.toggle('has-error', errors > 0);
+      $('consoleSummary').textContent = consoleState.entries.length
+        ? `${consoleState.entries.length} 行 · ${errors} 个错误`
+        : '暂无日志';
+      $('consoleBtn').setAttribute('aria-expanded', $('consolePanel').classList.contains('open') ? 'true' : 'false');
+    }
+    function setConsoleOpen(open) {
+      $('consolePanel').classList.toggle('open', open);
+      document.body.classList.toggle('console-open', open);
+      if (open) {
+        const body = $('consoleBody');
+        if ($('consoleAuto').checked) body.scrollTop = body.scrollHeight;
+      }
+      updateConsoleChrome();
+    }
+    function appendConsole(source, level, message, timestamp = null) {
+      const entry = { source, level, message: String(message ?? ''), timestamp: timestamp || new Date().toISOString() };
+      consoleState.entries.push(entry);
+      const line = document.createElement('div');
+      line.className = `console-line ${level}`;
+      const time = document.createElement('span');
+      time.className = 'console-time';
+      time.textContent = formatLogTime(entry.timestamp);
+      const src = document.createElement('span');
+      src.className = 'console-source';
+      src.textContent = source;
+      const text = document.createElement('span');
+      text.className = 'console-msg';
+      text.textContent = entry.message;
+      line.append(time, src, text);
+      const body = $('consoleBody');
+      body.appendChild(line);
+      while (consoleState.entries.length > consoleState.maxEntries) {
+        consoleState.entries.shift();
+        if (body.firstElementChild) body.removeChild(body.firstElementChild);
+      }
+      updateConsoleChrome();
+      if ($('consolePanel').classList.contains('open') && $('consoleAuto').checked) body.scrollTop = body.scrollHeight;
+      if (level === 'error' && !$('consolePanel').classList.contains('open')) setConsoleOpen(true);
+    }
+    function clearConsole() {
+      consoleState.entries = [];
+      $('consoleBody').replaceChildren();
+      updateConsoleChrome();
+    }
+    ['log', 'info', 'warn', 'error'].forEach(method => {
+      const original = console[method].bind(console);
+      console[method] = (...args) => {
+        original(...args);
+        const level = method === 'warn' ? 'warn' : method === 'error' ? 'error' : method === 'info' ? 'info' : 'debug';
+        appendConsole('BROWSER', level, args.map(formatLogArg).join(' '));
+      };
+    });
+    window.addEventListener('error', event => {
+      appendConsole('BROWSER', 'error', `${event.message || '脚本错误'} @ ${event.filename || '?'}:${event.lineno || 0}:${event.colno || 0}${event.error?.stack ? '\n' + event.error.stack : ''}`);
+    });
+    window.addEventListener('unhandledrejection', event => {
+      appendConsole('BROWSER', 'error', `未处理的 Promise 拒绝：${formatLogArg(event.reason)}`);
+    });
     function setStatus(text, kind = '') {
       $('status').textContent = text;
       $('status').className = 'status ' + kind;
+      if (kind === 'error') appendConsole('UI', 'error', text);
     }
     let toastTimer = null;
     function showToast(text) {
@@ -190,21 +296,56 @@
       }
     }
     async function api(path, options = {}) {
-      const response = await fetch(path, options);
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.detail || `HTTP ${response.status}`);
+      const { quiet = false, ...fetchOptions } = options;
+      const method = String(fetchOptions.method || 'GET').toUpperCase();
+      const started = performance.now();
+      if (!quiet) appendConsole('API', 'debug', `→ ${method} ${path}`);
+      let response;
+      try {
+        response = await fetch(path, fetchOptions);
+      } catch (networkError) {
+        if (!quiet) appendConsole('API', 'error', `✖ ${method} ${path} 网络失败：${networkError.message}`);
+        throw networkError;
+      }
+      const text = await response.text();
+      let data = {};
+      if (text) {
+        try { data = JSON.parse(text); } catch (parseError) { data = { raw: text }; }
+      }
+      const elapsed = Math.round(performance.now() - started);
+      if (!response.ok) {
+        const rawDetail = data.message || data.detail || data.raw || text || `HTTP ${response.status}`;
+        const detail = typeof rawDetail === 'string' ? rawDetail : JSON.stringify(rawDetail);
+        if (!quiet) appendConsole('API', 'error', `← ${response.status} ${method} ${path} (${elapsed} ms)\n${detail}`);
+        const error = new Error(detail);
+        error.status = response.status;
+        error.body = data;
+        throw error;
+      }
+      if (!quiet) appendConsole('API', response.status >= 400 ? 'error' : 'info', `← ${response.status} ${method} ${path} (${elapsed} ms)`);
       return data;
     }
-    function form(fields) {
+    function form(fields = {}) {
+      const entries = Object.entries(fields);
+      // An empty browser FormData is only a closing multipart boundary; older
+      // python-multipart rejects it. Zero-field actions need no request body.
+      if (!entries.length) return { method: 'POST' };
       const body = new FormData();
-      Object.entries(fields).forEach(([k, v]) => body.append(k, v));
+      entries.forEach(([k, v]) => body.append(k, v));
       return { method: 'POST', body };
     }
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     async function pollTask(taskId) {
+      let lastSignature = '';
       for (let i = 0; i < 1200; i++) {
-        const task = await api('/task/' + taskId);
+        const task = await api('/task/' + taskId, { quiet: true });
+        const signature = `${task.status}|${task.stage || task.kind}`;
+        if (signature !== lastSignature) {
+          lastSignature = signature;
+          const progressText = `${task.stage || task.kind} · ${(task.progress * 100).toFixed(0)}% · ${task.done}/${task.total || '?'}`;
+          appendConsole('TASK', task.status === 'failed' ? 'error' : 'info', `${taskId} ${task.status} · ${progressText}${task.error ? '\n' + task.error : ''}`);
+        }
         setStatus(`${task.stage || task.kind} · ${(task.progress * 100).toFixed(0)}% · ${task.done}/${task.total || '?'}`);
         if (task.status === 'completed') return task;
         if (task.status === 'failed') throw new Error(task.error || '任务失败');
@@ -250,14 +391,9 @@
         $('player').src = `/project/${projectId}/media`;
         ['detectBtn', 'analyzeBtn', 'validateBtn', 'exportBtn', 'exportCsvBtn', 'exportHtmlBtn', 'exportScriptBtn', 'sendCiBtn', 'askBtn'].forEach(id => $(id).disabled = false);
         state.current = null;
-        const [characterData, causalityData, soundData] = await Promise.all([
-          api(`/project/${projectId}/characters`),
-          api(`/project/${projectId}/causality`),
-          api(`/project/${projectId}/sound-relationship`).catch(() => ({}))
-        ]);
-        state.characters = characterData.characters || [];
-        state.causality = causalityData.relations || [];
-        state.soundRelationship = soundData;
+        state.characters = [];
+        state.causality = [];
+        state.soundRelationship = {};
         await loadShots();
         const saved = restoreWorkState(projectId);
         if (saved) {
@@ -294,8 +430,8 @@
         await pollTask(task.id);
         await loadShots();
         await loadProjectList(state.projectId);
-        setStatus('镜头检测完成');
-      } catch (e) { setStatus('检测失败：' + e.message, 'error'); }
+        setStatus('视觉/听觉解析完成，可点击「发送给 FilmMind」');
+      } catch (e) { setStatus('解析失败：' + e.message, 'error'); }
     }
     async function analyze() {
       try {
@@ -339,11 +475,11 @@
     async function sendToCi() {
       if (!state.projectId) return;
       try {
-        setStatus('正在把镜头时间轴与转写发送到 CI…');
-        const sent = await api(`/project/${state.projectId}/send-to-ci`, { method: 'POST' });
+        setStatus('正在把 FilmSens 解析结果发送给 FilmMind…');
+        const sent = await api(`/project/${state.projectId}/send-to-filmind`, { method: 'POST' });
         let ci = sent.response || {};
         const poll = async () => {
-          const latest = await api(`/project/${state.projectId}/ci-status`);
+          const latest = await api(`/project/${state.projectId}/ci-status`, { quiet: true });
           return latest.ci || latest;
         };
         const stateOf = ci => ci.workflow_status || ci.run_status || 'queued';
@@ -354,17 +490,44 @@
             setStatus('已发送到 CI，暂时无法读取状态：' + e.message, 'error');
             return;
           }
-          setStatus(`CI Run ${ci.analysis_run_id} · ${stateOf(ci)}`);
+          setStatus(`FilmMind 理解工作流 · run ${ci.analysis_run_id} · ${stateOf(ci)}`);
         }
         if (stateOf(ci) === 'succeeded') {
-          setStatus(`CI 分析工作流完成：${ci.analysis_run_id}（可在 CI 工作区查看与导出）`);
-          showToast('已发送到 CI，镜头时间轴、转写与后续分析完成');
+          if (ci.auto_understanding === false) {
+            setStatus(`已发送到 CI 平台：${ci.analysis_run_id}（FilmMind 自动理解未开启）`);
+            appendConsole('CI', 'warn', `platform import succeeded, but understanding is disabled · run=${ci.analysis_run_id}`);
+          } else {
+            setStatus(`FilmMind 理解完成：${ci.analysis_run_id}（在 CI 工作区查看、审阅与导出）`);
+            appendConsole('CI', 'info', `FilmMind understanding succeeded · run=${ci.analysis_run_id}`);
+            showToast('FilmSens 解析结果已交给 FilmMind，理解与证据化分析完成');
+          }
         } else if (stateOf(ci) === 'failed') {
-          setStatus(`CI Run 失败：${JSON.stringify(ci.error || '').slice(0, 300)}`, 'error');
+          appendConsole('CI', 'error', `FilmMind understanding failed · run=${ci.analysis_run_id}\n${JSON.stringify(ci.error || '')}`);
+          setStatus(`FilmMind 理解失败：${JSON.stringify(ci.error || '').slice(0, 300)}`, 'error');
         } else {
-          setStatus(`已发送到 CI：${ci.analysis_run_id} · ${stateOf(ci)}`);
+          setStatus(`已发送给 FilmMind：${ci.analysis_run_id} · ${stateOf(ci)}`);
         }
-      } catch (e) { setStatus('发送到 CI 失败：' + e.message, 'error'); }
+      } catch (e) { setStatus('发送给 FilmMind 失败：' + e.message, 'error'); }
+    }
+
+    async function pullServerLogs() {
+      try {
+        const response = await fetch('/logs?after=' + consoleState.serverCursor, { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if ((data.latest || 0) < consoleState.serverCursor) consoleState.serverCursor = 0;
+        for (const item of data.logs || []) {
+          consoleState.serverCursor = Math.max(consoleState.serverCursor, item.seq || 0);
+          if (item.logger === 'asyncio' && String(item.message || '').includes('_ProactorBasePipeTransport._call_connection_lost')) {
+            continue; // browser tab refresh/close on Windows, not an application failure
+          }
+          const rawLevel = String(item.level || 'INFO').toLowerCase();
+          const level = rawLevel === 'warning' ? 'warn' : (rawLevel === 'error' || rawLevel === 'critical') ? 'error' : 'info';
+          appendConsole('SERVER', level, `[${item.logger || 'server'}] ${item.message || ''}`, item.timestamp);
+        }
+      } catch (e) {
+        // Do not log /logs polling failures into itself; transient failures will retry.
+      }
     }
 
     async function loadShots() {
@@ -374,15 +537,18 @@
       if (!state.shots.length) { $('shotList').innerHTML = '<div class="empty">没有镜头数据</div>'; return; }
       $('shotList').innerHTML = state.shots.map(s => {
         const tc = s.timecode || {};
-        const ann = (s.annotations || {}).description || {};
-        const badge = ann.status === 'unavailable' || !s.visual?.description
-          ? '<span class="badge warn">无语义</span>' : '<span class="badge ok">' + esc(ann.status || s.analysis_status) + '</span>';
+        const parseStatus = s.parse_status || ((s.keyframes || []).length ? 'completed' : 'pending');
+        const parsedLabel = parseStatus === 'completed' ? '解析完成' : (parseStatus === 'partial' ? '部分解析' : parseStatus);
+        const badge = parseStatus === 'completed'
+          ? '<span class="badge ok">' + esc(parsedLabel) + '</span>'
+          : '<span class="badge warn">' + esc(parsedLabel) + '</span>';
+        const dialogue = s.transcription?.text ? `转写：${s.transcription.text.slice(0, 80)}` : '无对白转写';
         return `<div class="shot" data-id="${esc(s.shot_id)}" ondblclick="openShot('${esc(s.shot_id)}')">
           <img src="/project/${state.projectId}/keyframe/${esc(s.shot_id)}" alt="">
           <div style="min-width:0">
             <div class="sid">${esc(s.shot_id)} ${badge}</div>
             <div class="tc">${esc(tc.start_tc || (tc.start + 's'))} → ${esc(tc.end_tc || (tc.end + 's'))} · ${esc(s.scene_id || '-')}</div>
-            <div class="desc">${esc(s.visual?.description || '语义分析不可用：请配置视觉模型')}</div>
+            <div class="desc">${esc((s.keyframes || []).length + ' 关键帧 · ' + dialogue)}</div>
           </div>
         </div>`;
       }).join('');
@@ -435,9 +601,11 @@
       document.querySelectorAll('.shot').forEach(el => el.classList.toggle('active', el.dataset.id === shotId));
       const tc = shot.timecode || {};
       $('playerInfo').textContent = `${shotId} · 时码 ${tc.start_tc || tc.start + 's'} → ${tc.end_tc || tc.end + 's'} · 时长 ${tc.duration}s · 帧 ${tc.start_frame ?? '-'}-${tc.end_frame ?? '-'}`;
+      const parseStatus = shot.parse_status || ((shot.keyframes || []).length ? 'completed' : 'pending');
+      const parsedLabel = parseStatus === 'completed' ? '解析完成' : (parseStatus === 'partial' ? '部分解析' : parseStatus);
       $('detailHead').innerHTML = `<strong>${esc(shot.shot_id)}</strong>
-        <span class="badge">${esc(shot.scene_id || '未分组')}</span>
-        <span class="badge ${shot.analysis_status === 'completed' ? 'ok' : 'warn'}">${esc(shot.analysis_status)}</span>
+        <span class="badge ${parseStatus === 'completed' ? 'ok' : 'warn'}">${esc(parsedLabel)}</span>
+        <span class="badge">语义由 FilmMind 提供</span>
         <button class="tc-link" onclick="seek(${tc.start})">跳转起点</button>`;
 
       const audio = shot.audio || {};
@@ -451,41 +619,19 @@
           <button class="tc-link" onclick="seek(${e.timestamp})">${e.timestamp}s</button>
           <span>${esc(e.description || '')} ${esc(e.path || '')}</span></div>`).join('') || '<div class="empty">无证据</div>';
       const motion = shot.annotations?.camera_motion_measurement || {};
-      const linkedCharacters = (shot.narrative?.character_ids || [])
-        .map(id => state.characters.find(c => c.character_id === id))
-        .filter(Boolean);
-      const characterHtml = linkedCharacters.length
-        ? linkedCharacters.map(c => `<div class="evidence-row"><span class="badge">${esc(c.character_id)}</span><span>${esc(c.name)} · ${esc(c.appearance)} · ${esc(c.shot_count)} 镜头</span></div>`).join('')
-        : '<div class="empty">该镜头未关联人物档案</div>';
-      const relatedCausality = state.causality.filter(r => r.from_shot_id === shotId || r.to_shot_id === shotId);
-      const causalityHtml = relatedCausality.length
-        ? relatedCausality.map(r => `<div class="evidence-row"><span class="badge">${esc(r.relation)}</span><span>${esc(r.from_shot_id)} → ${esc(r.to_shot_id)} · ${esc(r.rationale)}</span></div>`).join('')
-        : '<div class="empty">该镜头无因果推断</div>';
-      const soundInfo = (state.soundRelationship?.interpreted?.shots || []).find(s => s.shot_id === shotId);
-      const soundMeasured = state.soundRelationship?.measured || {};
-      const soundHtml = soundInfo
-        ? `<div class="evidence-row"><span class="badge">${esc(soundInfo.sound_source || 'unknown')}</span><span>${esc((soundInfo.relations || []).join(' / ') || '无声画关系')} · ${esc(soundInfo.rationale || '')}</span></div>`
-          + `<div class="evidence-row"><span class="badge">测量</span><span>跨切点 ${soundMeasured.crossing_cuts?.filter(x => x.shot_id === shotId).length || 0} · 延续 ${soundMeasured.continuation?.filter(x => x.from_shot_id === shotId).length || 0}</span></div>`
-        : '<div class="empty">声画关系未分析或该镜头无声音事件</div>';
-
       $('detailContent').innerHTML = `
         <div class="grid">
-          <div class="card desc-card"><label>语义描述 · ${esc(shot.annotations?.description?.status || 'unknown')} · 来源 ${esc(shot.annotations?.description?.source || '-')}</label>
-            <textarea id="edit-description">${esc(shot.visual?.description || '')}</textarea>
-            <button onclick="saveRevision('${shot.shot_id}','description')">保存修订</button></div>
-          ${editableField(shot, 'shot_size', '景别', 'visual')}
-          ${editableField(shot, 'camera_motion', '摄影机运动', 'visual')}
-          ${editableField(shot, 'camera_angle', '摄影机角度', 'visual')}
-          ${editableField(shot, 'depth_of_field', '景深', 'visual')}
-          ${editableField(shot, 'tension', '张力 0-5', 'emotion')}
-          <div class="card"><label>光流测量（低置信度）</label><div class="value">${esc(motion.value || 'unknown')} · confidence ${motion.confidence ?? '-'}</div></div>
-          <div class="card"><label>声音事件</label><div class="value">${esc(audioTypes.join(', ') || 'none')}</div></div>
+          <div class="card desc-card"><label>解析结果 · ${esc(parsedLabel)}</label>
+            <div class="value">视觉层：镜头时间码 ${esc(tc.start_tc || tc.start)} → ${esc(tc.end_tc || tc.end)}，${(shot.keyframes || []).length} 张关键帧已抽取</div>
+            <div class="value">听觉层：${esc(audioTypes.join(', ') || '无音频事件')}；${esc(shot.transcription?.status || 'disabled')}</div>
+          </div>
+          <div class="card"><label>视觉低层测量 · 光流（低置信度）</label><div class="value">${esc(motion.value || 'unknown')} · confidence ${motion.confidence ?? '-'}</div></div>
           <div class="card"><label>对白转写 · ${esc(shot.transcription?.source || 'disabled')}</label><div class="value">${esc(transcript || '未启用/无结果')}${transcriptSegments ? `<div class="segments">${transcriptSegments}</div>` : ''}</div></div>
-          <div class="card"><label>分析状态</label><div class="value">${esc(shot.analysis_status)}<br>${esc((shot.analysis_errors || []).join('; ') || '无错误')}</div></div>
+          <div class="card desc-card"><label>语义理解</label>
+            <div class="value">镜头描述、景别、构图、运镜、人物、情绪与叙事由 <strong>FilmMind</strong> 负责。请在解析完成后点击顶栏「发送给 FilmMind」。</div>
+          </div>
+          <div class="card"><label>解析状态</label><div class="value">${esc(parsedLabel)}<br>${esc((shot.analysis_errors || []).join('; ') || '解析无错误')}</div></div>
         </div>
-        <h4>人物关联</h4>${characterHtml}
-        <h4>事件因果关系（推断）</h4>${causalityHtml}
-        <h4>声画关系（推断 + 时间码测量）</h4>${soundHtml}
         <h4>证据链</h4>${evidence}`;
     }
 
@@ -564,11 +710,23 @@
     $('exportScriptBtn').onclick = () => window.open(`/project/${state.projectId}/export/script`, '_blank');
     $('sendCiBtn').onclick = sendToCi;
     $('askBtn').onclick = ask;
+    $('consoleBtn').onclick = () => setConsoleOpen(!$('consolePanel').classList.contains('open'));
+    $('consoleClose').onclick = () => setConsoleOpen(false);
+    $('consoleClear').onclick = clearConsole;
+    $('consoleAuto').onchange = () => {
+      if ($('consoleAuto').checked) $('consoleBody').scrollTop = $('consoleBody').scrollHeight;
+    };
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && $('consolePanel').classList.contains('open')) setConsoleOpen(false);
+    });
     $('projectSelect').onchange = e => { persistWorkState(); openProject(e.target.value); };
     $('question').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
     window.addEventListener('beforeunload', () => persistWorkState());
 
     (async () => {
+      updateConsoleChrome();
+      await pullServerLogs();
+      setInterval(pullServerLogs, 1500);
       const projects = await loadProjectList();
       if (projects.length) await openProject($('projectSelect').value);
     })();

@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import mimetypes
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Thread
 from typing import Any, Dict
 
-from fastapi import Body, FastAPI, Form
+from fastapi import Body, FastAPI, Form, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -29,6 +31,7 @@ from app.config import CONFIG, ROOT
 from app.editing_analysis import build_editing_graph
 from app.emotion_analysis import build_emotion_analysis
 from app.errors import FilmSensError, InvalidRequest
+from app.log_buffer import LOG_RING, install_log_buffer
 from app.media_pipeline import (
     export_csv,
     export_html,
@@ -37,13 +40,20 @@ from app.media_pipeline import (
     get_media_info,
 )
 from app.models import OpenAICompatibleProvider, get_provider
-from app.shot_builder import build_shots_from_detection
+from app.shot_parser import build_parsed_shots, normalize_parsed_shot
 from app.shot_detector import detect_shots
 from app.sound_relationship import build_sound_relationship
 from app.storage import STORAGE
 from app.validation import validate_project
 
 app = FastAPI(title="FilmSens", version="0.2")
+install_log_buffer()
+logger = logging.getLogger("filmsens.tasks")
+_interrupted = STORAGE.fail_interrupted_tasks(
+    "service restarted while task was in flight; completed shots were kept and can be reused"
+)
+if _interrupted:
+    logger.warning("recovered %s interrupted FilmSens task(s) after startup", _interrupted)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -114,6 +124,7 @@ def _validate_video_path(raw: str) -> Path:
 
 def _start_task(project_id: str, kind: str, worker) -> Dict[str, Any]:
     task = STORAGE.create_task(project_id, kind)
+    logger.info("task created id=%s kind=%s project=%s", task["id"], kind, project_id)
     Thread(target=worker, args=(task["id"],), daemon=True, name=f"filmsens-{kind}").start()
     return task
 
@@ -122,11 +133,17 @@ def _run_detect(task_id: str) -> None:
     task = STORAGE.get_task(task_id)
     project_id = task["project_id"]
     project_dir = STORAGE.require_project(project_id)
+    started = time.perf_counter()
     try:
         meta = STORAGE.get_project(project_id)
         video_path = meta["video_path"]
+        logger.info("shot detection started task=%s project=%s video=%s", task_id, project_id, video_path)
         STORAGE.update_task(task_id, status="running", stage="shot_detection", progress=0.02)
         detections = detect_shots(video_path, CONFIG)
+        logger.info(
+            "OmniShotCut returned %s raw shots for task=%s in %.2fs",
+            len(detections), task_id, time.perf_counter() - started,
+        )
         analysis_range = meta.get("analysis_range") or {}
         if analysis_range:
             range_start = float(analysis_range.get("start", 0))
@@ -143,16 +160,20 @@ def _run_detect(task_id: str) -> None:
         STORAGE.update_task(task_id, total=total, stage="shot_analysis", progress=0.05)
 
         shots_path = project_dir / "shots.json"
-        previous = STORAGE.load_json(shots_path, [])
+        previous = [
+            normalize_parsed_shot(item)
+            for item in STORAGE.load_json(shots_path, [])
+            if isinstance(item, dict)
+        ]
         by_id = {s["shot_id"]: s for s in previous} if isinstance(previous, list) else {}
         shots: list[Dict[str, Any]] = []
 
         for index, detection in enumerate(detections, start=1):
             cached = by_id.get(detection["shot_id"])
-            if cached and cached.get("analysis_status") == "completed" and cached.get("keyframes"):
+            if cached and cached.get("parse_status") == "completed" and cached.get("keyframes"):
                 shots.append(cached)
             else:
-                shot = build_shots_from_detection([detection], project_id, video_path, CONFIG)[0]
+                shot = build_parsed_shots([detection], project_id, video_path, CONFIG)[0]
                 keyframes = extract_keyframes_for_shot(
                     video_path,
                     detection["start"],
@@ -175,10 +196,31 @@ def _run_detect(task_id: str) -> None:
                 task_id, done=index, progress=round(0.05 + 0.9 * index / max(1, total), 4)
             )
             STORAGE.save_json(shots_path, shots)
+            if index == 1 or index == total or index % max(1, total // 10) == 0:
+                logger.info(
+                    "shot analysis progress task=%s %s/%s (%s, %.1fs)",
+                    task_id, index, total, detection.get("shot_id", "?"),
+                    time.perf_counter() - started,
+                )
 
-        STORAGE.set_project_status(project_id, "detected")
+        STORAGE.set_project_status(project_id, "parsed")
         STORAGE.update_task(task_id, status="completed", stage="done", progress=1.0)
+        completed_shots = sum(1 for item in shots if item.get("parse_status") == "completed")
+        partial_shots = len(shots) - completed_shots
+        logger.info(
+            "video parsing completed task=%s shots=%s parsed=%s partial=%s elapsed=%.2fs",
+            task_id, len(shots), completed_shots, partial_shots,
+            time.perf_counter() - started,
+        )
+        if partial_shots:
+            partial = next(item for item in shots if item.get("parse_status") != "completed")
+            first_error = (partial.get("analysis_errors") or ["unknown"])[0]
+            logger.warning(
+                "video parsing incomplete for %s/%s shots; first error: %s",
+                partial_shots, len(shots), first_error,
+            )
     except Exception as exc:
+        logger.exception("shot detection failed task=%s project=%s", task_id, project_id)
         STORAGE.set_project_status(project_id, "failed")
         STORAGE.update_task(
             task_id, status="failed", error=f"{type(exc).__name__}: {exc}"
@@ -188,6 +230,8 @@ def _run_detect(task_id: str) -> None:
 def _run_analyze(task_id: str) -> None:
     task = STORAGE.get_task(task_id)
     project_id = task["project_id"]
+    started = time.perf_counter()
+    logger.info("narrative analysis started task=%s project=%s", task_id, project_id)
     try:
         STORAGE.update_task(task_id, status="running", stage="narrative", progress=0.07, total=6)
         build_narrative_graph(STORAGE, project_id)
@@ -203,7 +247,12 @@ def _run_analyze(task_id: str) -> None:
         build_sound_relationship(STORAGE, project_id)
         STORAGE.set_project_status(project_id, "analyzed")
         STORAGE.update_task(task_id, status="completed", stage="done", done=6, progress=1.0)
+        logger.info(
+            "narrative analysis completed task=%s elapsed=%.2fs",
+            task_id, time.perf_counter() - started,
+        )
     except Exception as exc:
+        logger.exception("narrative analysis failed task=%s project=%s", task_id, project_id)
         STORAGE.set_project_status(project_id, "failed")
         STORAGE.update_task(
             task_id, status="failed", error=f"{type(exc).__name__}: {exc}"
@@ -218,6 +267,15 @@ def index():
 @app.get("/health")
 def health():
     return {"status": "ok", "project": "FilmSens", "version": app.version}
+
+
+@app.get("/logs")
+def runtime_logs(
+    after: int = Query(default=0, ge=0),
+    limit: int = Query(default=300, ge=1, le=800),
+):
+    """网页 Console 拉取的服务端运行日志（进程内环形缓冲，重启清空）。"""
+    return LOG_RING.since(after=after, limit=limit)
 
 
 @app.get("/config")
@@ -251,16 +309,17 @@ def export_project_handoff(project_id: str):
         raise InvalidRequest(str(exc)) from exc
 
 
+@app.post("/project/{project_id}/send-to-filmind")
 @app.post("/project/{project_id}/send-to-ci")
-def send_project_to_ci(project_id: str):
-    """一键发送当前镜头时间轴与对白转写到 CI，并记录最近一次交接。"""
+def send_project_to_filmind(project_id: str):
+    """用户手动触发：把 FilmSens 解析结果交给 CI 平台，由 FilmMind 开始理解。"""
     project_dir = STORAGE.require_project(project_id)
     active = [
         t for t in STORAGE.list_tasks(project_id)
         if t.get("status") in ("queued", "running")
     ]
     if active:
-        raise InvalidRequest("项目仍有检测/分析任务在运行，完成后再发送到 CI")
+        raise InvalidRequest("项目仍有解析任务在运行，完成后再发送给 FilmMind")
     settings = _integration_kwargs()
     try:
         payload = build_handoff(project_dir, media_uri=settings["media_uri"])
@@ -276,6 +335,7 @@ def send_project_to_ci(project_id: str):
         "export_id": payload["export_id"],
         "sent_at": _now(),
         "ci_url": settings["ci_url"],
+        "target_engine": "FilmMind",
         "shot_count": len(payload["shots"]),
         "transcription_status": payload["transcription"]["status"],
         "response": response,
@@ -351,27 +411,18 @@ def detect(
 
 @app.post("/project/{project_id}/analyze")
 def analyze(project_id: str):
-    project_dir = STORAGE.require_project(project_id)
-    if not (project_dir / "shots.json").exists():
-        raise InvalidRequest("run detect before analyze")
-    return _start_task(project_id, "analyze", _run_analyze)
+    STORAGE.require_project(project_id)
+    raise InvalidRequest(
+        "FilmSens 只负责视觉/听觉解析；请点击「发送给 FilmMind」，由 FilmMind 完成语义理解"
+    )
 
 
 @app.post("/project/{project_id}/reanalyze")
 def reanalyze(project_id: str, shot_id: str | None = Form(None)):
-    """Retry failed shots; with shot_id, reanalyze only that shot."""
-    project_dir = STORAGE.require_project(project_id)
-    shots = STORAGE.load_json(project_dir / "shots.json", [])
-    if not shots:
-        raise InvalidRequest("run detect before reanalyze")
-    if shot_id:
-        targets = [s for s in shots if s.get("shot_id") == shot_id]
-        if not targets:
-            raise InvalidRequest(f"shot not found: {shot_id}")
-        for shot in targets:
-            shot["analysis_status"] = "failed"
-        STORAGE.save_json(project_dir / "shots.json", shots)
-    return _start_task(project_id, "detect", _run_detect)
+    STORAGE.require_project(project_id)
+    raise InvalidRequest(
+        "FilmSens 不再逐镜头调用视觉模型；请重新解析或发送给 FilmMind 理解"
+    )
 
 
 @app.get("/task/{task_id}")
@@ -388,6 +439,7 @@ def list_tasks(project_id: str):
 def get_shots(project_id: str):
     project_dir = STORAGE.require_project(project_id)
     shots = STORAGE.load_json(project_dir / "shots.json", [])
+    shots = [normalize_parsed_shot(item) for item in shots if isinstance(item, dict)]
     return {"project_id": project_id, "shots": shots}
 
 

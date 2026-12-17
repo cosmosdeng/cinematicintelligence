@@ -8,8 +8,11 @@ FilmSens 是 CI 平台内可独立运行的**视频解析组件**：`components/
 通过版本化只读交接包连接：
 
 ```text
-视频 → FilmSens（OmniShotCut 镜头侦测 / 人工切点 / 关键帧 / Whisper 转写）
+视频 → FilmSens
+        视觉层：OmniShotCut 镜头侦测/切分、人工切点、关键帧、低层光流测量
+        听觉层：声学特征、Whisper 转写
      → filmsens-to-ci/1.0 只读交接包
+     → 用户手动点击「发送给 FilmMind」
      → CI 平台幂等导入（Project / MediaAsset / AnalysisRun）
      → CI 抽取代表帧
      → FilmMind（理解引擎）：人物分析 → 影视分析 → 证据化 Observation
@@ -17,8 +20,10 @@ FilmSens 是 CI 平台内可独立运行的**视频解析组件**：`components/
 ```
 
 **只接收镜头时间轴与对白转写**。FilmSens 的叙事、人物、因果、情感等语义分析
-不进入 CI 的权威 Observation；它们继续留在 FilmSens 中作为旁路参考。若未来要
-引入某项语义能力，应按 CI 的领域模型、证据规则和多素材评测单独评估。
+不进入 CI 的权威 Observation。FilmSens 的默认解析路径不再调用视觉语义模型，
+语义视觉字段标为 `delegated_to_filmind`；`/analyze` 与 `/reanalyze` 旧语义入口
+已停用。遗留的 `visual_analysis.analyze_shot_visual`、`shot_builder.py`、
+`character_analysis` 等仅作历史实验代码保留，不参与本工作流。
 
 ## 2. 边界与不变量
 
@@ -107,10 +112,10 @@ FilmSens 自己的接口（独立进程，默认 `:8001`）：
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/project/{id}/handoff` | 只读构造/检查当前交接包（不发送） |
-| POST | `/project/{id}/send-to-ci` | 一键发送并保存 `ci_handoff.json` |
+| POST | `/project/{id}/send-to-filmind` | 用户手动触发：发送解析结果并保存 `ci_handoff.json`；旧 `/send-to-ci` 为兼容别名 |
 | GET | `/project/{id}/ci-status` | 从 CI 查询最近一次导入/Run 状态 |
 
-FilmSens 前端顶栏「发送到 CI」按钮调用以上接口并轮询状态。
+FilmSens 前端顶栏「发送给 FilmMind」按钮调用以上接口并轮询工作流状态。
 
 ## 5. 存储变更
 
@@ -162,9 +167,8 @@ scripts/filmsens_up.sh stop
 首次 `start` 会把 [config.example.json](../components/filmsens/config.example.json)
 复制到 `data/filmsens/config.json`（data/ 已被 Git 忽略）。默认：
 
-- `model.provider=heuristic`：不调用外部大模型，语义字段明确 `unavailable`；
-  若要 FilmSens 自己的完整语义分析，把 provider 改成 `openai_compatible` 并配置
-  Ollama/vLLM 的 base_url/model。
+- `model.provider`：历史实验字段，默认解析流程不使用。FilmSens 只做视觉/听觉解析，
+  语义字段标记为 `delegated_to_filmind`；语义理解统一由用户手动发送后启动的 FilmMind 完成。
 - `analysis.transcription_enabled=true`，model=small：需安装 requirements 中的
   `openai-whisper`，首次会下载模型。若要关闭可改 false。
 - `shot_detection.provider=omnishotcut`，权重路径为

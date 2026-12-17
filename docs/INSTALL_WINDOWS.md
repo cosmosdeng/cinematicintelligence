@@ -13,9 +13,9 @@ CI 是大平台，包含解析组件 FilmSens 与内嵌在平台后端中的理�
 | Python（CI） | 3.12.16，根目录 `.venv\Scripts\python.exe` |
 | Python（FilmSens） | 3.12.16，独立 `components\filmsens\.venv\Scripts\python.exe` |
 | Node / npm | v26.13.0 / 12.2.3（`frontend\node_modules` 已安装） |
-| FFmpeg / FFprobe | PATH 中的 Gyan FFmpeg 9.0.2 full build（Windows 默认自动发现） |
+| FFmpeg / FFprobe | PATH 中的 Gyan FFmpeg 9.0.2 full build（Windows 默认自动发现）；另有 `tools\ffmpeg-shared` 下的共享 FFmpeg 8.1 供 TorchCodec 加载 DLL |
 | PostgreSQL | 18.2 Windows 便携版，`tools\pg-win\dist\pgsql\bin`，数据 `data\db`，127.0.0.1:5432 |
-| GPU | RTX 4090 已可见；CI 的 WeMM GPU 栈未纳入本次 Windows 基础启动 |
+| GPU | RTX 4090 / CUDA 12.8；FilmMind WeMM 已在原生 Windows 实际 GPU 推理 |
 
 ## 2. 一次准备
 
@@ -35,8 +35,10 @@ uv pip install --python .venv\Scripts\python.exe fastapi "uvicorn[standard]" sql
 本次为避开受限沙箱的 editable build 临时目录问题，本机 `.venv` 采用上面等价的逐项安装；
 pytest 的 `pythonpath = ["backend"]` 与 `dev_up.ps1 --app-dir backend` 不依赖 editable 安装。
 
-原生 Windows 测试还安装了 `torch`（CPU wheel，用于原本 `importorskip("torch")` 的 OOM 适配器单测）。
-它只是测试依赖；CI WeMM 的 GPU 推理栈见 §7。
+原生 Windows 测试环境现安装 `torch==2.9.1+cu128`、`torchvision==0.24.1+cu128`、
+`torchcodec==0.9.1`、`transformers==5.2.0`、`accelerate==1.16.0`，同时用于
+OOM 适配器单测与 FilmMind WeMM 的真实 GPU 推理。原生 Windows 的 PyTorch 包没有
+torch 2.10 的 cu129 版本，因此使用可用的 cu128 / torch 2.9.1 组合，详见 §7。
 
 ### 2.2 PostgreSQL 18 Windows 便携版
 
@@ -115,6 +117,11 @@ scripts\filmsens_up.ps1 start      # FilmSens 独立进程；stop/status/logs/se
 Windows venv 的 `python.exe` 是启动器，真正服务在子进程；停止脚本用 `taskkill /T /F`
 终止整个进程树，避免端口残留。
 
+FilmSens 页面还内置 **Console** 运行日志面板（顶栏按钮，出错自动弹出）：显示浏览器 API
+请求/响应耗时、任务阶段、`console.*`/未捕获异常，并通过 `/logs` 轮询展示服务端任务日志
+与异常堆栈；面板可清空、自动滚动，Esc 或「收起」关闭。后台文件写入在 Windows 上遇到
+短暂读锁会重试原子替换，任务日志在进程重启时会把被中断的 queued/running 任务标为 failed。
+
 端口可覆盖：`$env:API_PORT=8100; $env:FRONTEND_PORT=5273; $env:FILMSENS_PORT=8101`。
 
 ## 4. 本地 `.env` 与默认关闭自动下游
@@ -124,14 +131,15 @@ Copy-Item .env.windows.example .env
 ```
 
 `.env` 已被 Git 忽略；`scripts\dev_up.ps1` 本身也会为子进程推导数据库/FFmpeg 路径，不要求
-手工复制才能启动。Windows 示例模板中 `FILMSENS_AUTO_DOWNSTREAM=false`：核心 CI 的
-torch/transformers/WeMM 权重不是本机基础启动的必需依赖，先把 FilmSens 交接、时间轴、转写、
-代表帧跑通；安装齐 GPU 模型栈后改为 `true`（默认代码仍为 true）即可自动串行人物与影视分析。
+手工复制才能启动。`FILMSENS_AUTO_DOWNSTREAM` 控制的是**用户手动点击「发送给 FilmMind」之后**
+平台是否自动运行 FilmMind 的人物关联与影视分析：配置齐 GPU 模型栈时设为 `true`，
+未安装 GPU 模型时设 `false` 只完成平台导入与代表帧。
 
 ## 5. FilmSens → CI 原生 Windows 实测
 
-本机已通过 FilmSens API `POST /project/film_3aa07316/send-to-ci` 发送真实样本，CI 返回：
-`run_status=succeeded`、`workflow_status=succeeded`（此本地 `.env` 关闭了自动下游）。
+本机已通过 FilmSens API `POST /project/film_3aa07316/send-to-filmind` 发送真实样本，CI 返回
+`understanding_engine=FilmMind`、`auto_understanding=true`，并按用户手动触发启动 FilmMind。
+本地 `.env` 的 `FILMSENS_AUTO_DOWNSTREAM=true` 表示**手动发送后**自动串行人物与影视语义阶段。
 CI 中 16 个 OmniShotCut 镜头区间保持不变、16 张代表帧全部由 Windows FFmpeg 抽出，
 19 段 Whisper 转写可经 `/api/analysis-runs/{id}/transcript` 与导出读取。
 测试后该样本显示在本地 CI 项目列表，可在工作区查看（`film_3aa07316` 的副本在 `data\filmsens\projects`）。
@@ -151,7 +159,8 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://dengyu@127.0.0.1:5432/cinematic_i
 .venv\Scripts\python.exe -m pytest backend\tests -o addopts="" -q
 ```
 
-原生 Windows 全量结果：**109 passed**（含新增的合同、幂等导入、自动下游调度、组件纯标准库测试）。
+原生 Windows 全量结果：**112 passed**（含新增的 Console、解析/理解职责边界、合同、幂等导入、
+自动下游调度与组件纯标准库测试）。
 `npx tsc -b`、FilmSens 内联 JS `node --check`、PowerShell 语法解析与 Git whitespace 检查均通过。
 
 ## 7. 本次 Windows 适配点与已知边界
@@ -169,15 +178,27 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://dengyu@127.0.0.1:5432/cinematic_i
    自身，postgres 用日志文件输出；venv python 的启动器子进程用 `taskkill /T` 一起结束。
 6. 所有 PowerShell 脚本对 pid 检查命令行的 workspace 路径，避免 pid 复用误杀；端口占用明确报错。
 
-尚未在本次 Windows 基础启动中启用：
+## 8. FilmMind GPU 栈（Windows 原生）
 
-- CI 的 WeMM GPU 推理栈（`torch==2.10.0+cu129`、`torchvision`、`torchcodec`、`transformers==5.2.0`、
-  `accelerate`、`nvidia-npp-cu12`）及 WeMM 的 HF 缓存未安装/复制到 Windows；原 WSL 的 13GB HF 缓存
-  可通过 HuggingFace 下载或迁移到 `%USERPROFILE%\.cache\huggingface\hub`。在安装前请保持
-  `FILMSENS_AUTO_DOWNSTREAM=false`，或只把 FilmSens 当镜头/转写上游使用核心 CI。GPU 栈的 Windows
-  实际推理仍需单独验证，尤其是 torchcodec/vendor 自定义代码的平台行为。
-- FilmSens 自己的语义分析默认 `model.provider=heuristic`（不调用外部 LLM）；需要时按组件 README
-  配置本地 OpenAI 兼容服务。OmniShotCut 与 Whisper 已验证可用。
+- 官方 Windows 可用的最新 CUDA wheel 为 **torch 2.9.1+cu128 / torchvision 0.24.1+cu128**；
+  官方 cu128 索引没有 torch 2.10 的 Windows wheel，cu129 只有 Linux 包。本机使用
+  `torch==2.9.1+cu128`、`torchcodec==0.9.1`、`transformers==5.2.0`、`accelerate==1.16.0`。
+- TorchCodec 的 Windows 包需要 **shared FFmpeg（含 avcodec-*.dll 的 bin 目录）**，Gyan 的
+  FFmpeg 9 CLI 是分开安装的另一套。`scripts\dev_up.ps1` 会自动把 `tools\ffmpeg-shared`
+  下找到的 shared bin 前置到后端子进程的 `PATH`；不提交 tools 目录。
+- WeMM 权重从原 WSL HF 缓存复制到 `%USERPROFILE%\.cache\huggingface\hub\models--tencent--WeMM-Video-2B`
+  （约 6.2GB，Git 忽略之外的本机缓存）；`scripts\dev_up.ps1` 在检测到固定 revision 的 snapshot 后为后端子进程设置
+  `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`、`HF_MODULES_CACHE=<workspace>\data\hf-modules`，
+  避免每次加载都做慢速 HEAD，并避免沙箱对用户目录 `.no_exist`/`transformers_modules` 的写拒绝。
+  模型下载/加载异常时检查 `data\logs\backend.err.log`。
+- 已在本机实际验证：`torch.cuda.is_available()==True`，RTX 4090 上完成一次真实 WeMM 图像推理，
+  `model_executions.status=succeeded`、`duration_ms=167481`、`gpu_mem_peak_mb=6873`，输出结构化
+  `{"persons": []}`。这证明原生 Windows 的 TorchCodec/WeMM 加载与 GPU 推理路径可用。
+- **性能边界**：当前未安装 `flash-linear-attention` / `causal-conv1d`，WeMM 远程代码走 torch
+  回退路径；上述首镜头（含首载）约 167 秒。16 镜头样本的两个阶段耗时不可忽略，123 镜头的
+  `cat.mp4` 全量理解会是长时间 GPU 任务，建议先单镜头/小项目验证，再决定是否优化或分批。
+  测试时第二个推理同样约 168 秒；测试 run 已取消，未把它当作全量完成结果。
+- FilmSens 不再依赖 `model.provider`，语义视觉字段统一由 FilmMind 提供。
 
 原有 WSL2 说明见 [`INSTALL.md`](INSTALL.md)；Windows 下仍可继续用 Git Bash 调旧 `.sh` 脚本，但
 它们使用 WSL 路径/venv，不是本次原生 Windows 启动路径。

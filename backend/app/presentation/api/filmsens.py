@@ -53,6 +53,8 @@ def _import_response(
         "analysis_run_id": str(record.analysis_run_id),
         "run_status": run.status.value,
         "workflow_status": _workflow_status(run),
+        "understanding_engine": "FilmMind",
+        "auto_understanding": bool(run.model_manifest.get("auto_downstream", False)),
         "status_url": f"/api/analysis-runs/{record.analysis_run_id}",
         "transcript_url": f"/api/analysis-runs/{record.analysis_run_id}/transcript",
         "error": run.error_json,

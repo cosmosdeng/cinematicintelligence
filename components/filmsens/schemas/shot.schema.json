@@ -88,6 +88,8 @@
     "evidence": {"type": "array"},
     "annotations": {"type": "object"},
     "keyframes": {"type": "array", "items": {"type": "string"}},
-    "analysis_status": {"enum": ["pending", "running", "completed", "failed"]}
+    "parse_status": {"enum": ["pending", "running", "completed", "partial", "failed"]},
+    "semantic_status": {"enum": ["delegated_to_filmind"]},
+    "analysis_status": {"enum": ["pending", "running", "completed", "partial", "failed"]}
   }
 }

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -134,7 +135,17 @@ class ProjectStorage:
         temp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.tmp")
         try:
             temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(temp, path)
+            # Windows refuses os.replace while another thread/process is reading
+            # the destination JSON (e.g. browser polling /shots during detection).
+            # Retry the atomic rename instead of aborting the analysis task.
+            for attempt in range(50):
+                try:
+                    os.replace(temp, path)
+                    break
+                except PermissionError:
+                    if attempt == 49:
+                        raise
+                    time.sleep(min(0.005 * (attempt + 1), 0.1))
         finally:
             if temp.exists():
                 temp.unlink()
@@ -234,6 +245,21 @@ class ProjectStorage:
         finally:
             conn.close()
         return [dict(row) for row in rows]
+
+    def fail_interrupted_tasks(self, message: str) -> int:
+        """Mark tasks left queued/running by a previous process; completed shots stay reusable."""
+        conn = self._connect()
+        try:
+            cursor = conn.execute(
+                "UPDATE tasks SET status = 'failed', error = ?, updated_at = ? "
+                "WHERE status IN ('queued', 'running')",
+                (message, _now()),
+            )
+            count = cursor.rowcount
+            conn.commit()
+            return count
+        finally:
+            conn.close()
 
     def record_revision(
         self, project_id: str, shot_id: str, field: str, old_value: Any, new_value: Any

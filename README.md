@@ -11,10 +11,13 @@
 **CI 平台的两个核心组件**：
 
 - **FilmSens（解析）**：`components/filmsens/` 可独立启动（默认 :8001），负责
-  OmniShotCut 镜头侦测/切分与 Whisper 对白转写。顶栏「发送到 CI」生成只读交接包。
+  视觉层解析（OmniShotCut 镜头侦测/切分、关键帧、低层光流测量）与听觉层解析
+  （声学特征、Whisper 对白转写）。解析不依赖语义视觉模型；完成后由用户手动点击
+  「发送给 FilmMind」生成只读交接包。
 - **FilmMind（理解）**：在 FilmSens 的镜头/转写结果上做人物关联、影视语义、
   情绪叙事与证据化解释。当前内嵌在平台后端 `backend/app`，无需额外启动模型服务；
-  它的 Run 清单与导出带 `understanding_engine: FilmMind`。
+  它只在收到用户手动发送的 FilmSens 结果后启动；Run 清单与导出带
+  `understanding_engine: FilmMind`。
 
 命名、边界与数据流见 [`docs/COMPONENTS.md`](docs/COMPONENTS.md)；FilmSens 启动见
 `scripts/filmsens_up.sh` / `scripts\filmsens_up.ps1`，交接合同见

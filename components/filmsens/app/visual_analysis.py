@@ -70,7 +70,8 @@ def _read_frames(
     return frames
 
 
-def _optical_flow_motion(video_path: str, start: float, end: float) -> Dict[str, Any]:
+def measure_shot_motion(video_path: str, start: float, end: float) -> Dict[str, Any]:
+    """Deterministic low-level visual parsing measurement (no semantic model)."""
     import cv2
 
     cap = cv2.VideoCapture(video_path)
@@ -147,7 +148,7 @@ def analyze_shot_visual(
 
     # The optical-flow measurement is independent of the vision model.
     try:
-        result["motion_measurement"] = _optical_flow_motion(video_path, start, end)
+        result["motion_measurement"] = measure_shot_motion(video_path, start, end)
     except Exception as exc:
         result["motion_measurement"] = {"value": "unknown", "confidence": None, "error": str(exc)}
     return result
