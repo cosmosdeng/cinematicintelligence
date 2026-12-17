@@ -10,7 +10,7 @@
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 from uuid import UUID
 
 from app.domain.modeling import ModelExecutionError
@@ -103,6 +103,7 @@ def should_merge(comparison: dict[str, Any]) -> bool:
 def cluster_mentions(
     mentions: list[PersonMention],
     compare_fn,
+    progress_fn: Callable[[int, int], None] | None = None,
 ) -> tuple[list[Cluster], list[dict[str, Any]]]:
     """在线保守聚合：每个新 mention 与既有簇的 exemplar 成对比较。
 
@@ -111,8 +112,11 @@ def cluster_mentions(
     """
     clusters: list[Cluster] = []
     comparisons: list[dict[str, Any]] = []
-    for mention in mentions:
+    total = len(mentions)
+    for position, mention in enumerate(mentions, start=1):
         if not mention.identifiable:
+            if progress_fn is not None:
+                progress_fn(position, total)
             continue
         placed = False
         for cluster in clusters:
@@ -129,4 +133,6 @@ def cluster_mentions(
         if not placed:
             name = f"Person-{chr(ord('A') + len(clusters))}"
             clusters.append(Cluster(entity_name=name, members=[mention], exemplar=mention))
+        if progress_fn is not None:
+            progress_fn(position, total)
     return clusters, comparisons

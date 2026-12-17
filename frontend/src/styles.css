@@ -84,3 +84,27 @@ table.grid tr.selected { background: #243247; }
 }
 .muted { color: #8b93a3; font-size: 12px; }
 .row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.progress-stack { display: grid; gap: 8px; margin: 2px 0 10px; }
+.task-progress {
+  background: #181f2b; border: 1px solid #2d4465; border-left: 3px solid #4c8dff;
+  border-radius: 8px; padding: 9px 12px 8px;
+}
+.task-progress-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; font-size: 13px; }
+.task-progress-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: #4c8dff; margin-right: 7px; box-shadow: 0 0 0 3px #4c8dff26;
+  animation: task-progress-pulse 1.4s ease-in-out infinite;
+}
+.task-progress-percent { color: #9ec3ff; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.progress-track { height: 9px; margin-top: 8px; overflow: hidden; border-radius: 6px; background: #2a3445; }
+.progress-fill {
+  height: 100%; border-radius: 6px; background: linear-gradient(90deg, #356bd1, #6fc3ff);
+  transition: width .35s ease;
+}
+.progress-fill.indeterminate {
+  animation: task-progress-slide 1.25s ease-in-out infinite;
+  background: linear-gradient(90deg, #356bd1, #8fd2ff, #356bd1);
+}
+.task-progress-meta { margin-top: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
+@keyframes task-progress-pulse { 50% { opacity: .45; } }
+@keyframes task-progress-slide { from { transform: translateX(-120%); } to { transform: translateX(300%); } }

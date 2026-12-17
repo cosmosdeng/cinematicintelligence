@@ -10,7 +10,7 @@
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from uuid import UUID
 
 from app.application.cinematic_analysis import (
@@ -78,6 +78,7 @@ def run_cinematic_analysis(
     skip_transition_detection: bool = False,
     cancel_event: Any | None = None,
     commit_fn: Any | None = None,
+    progress_fn: Callable[[str, int, int], None] | None = None,
 ) -> CinematicPipelineResult:
     bundle = CinematicAnalysisBundle(
         media_asset_id=str(media_asset_id), analysis_run_id=str(run_id)
@@ -88,13 +89,19 @@ def run_cinematic_analysis(
     observations: list[Observation] = []
     calls = 0
 
+    def report_progress(phase: str, completed: int, total: int) -> None:
+        if progress_fn is not None:
+            progress_fn(phase, completed, total)
+
     # ---- 1. 逐镜静态档案（FR-020/021/027印象/FR-052 可观察情绪） ----
-    for shot in ordered:
+    report_progress("shot_profiles", 0, len(ordered))
+    for shot_number, shot in enumerate(ordered, start=1):
         if cancel_event is not None and cancel_event.is_set():
             result = CinematicPipelineResult(bundle=bundle, cancelled=True)
             return result
         frame = frames_by_shot.get(shot.id)
         if frame is None:
+            report_progress("shot_profiles", shot_number, len(ordered))
             continue
         outcome = run_image_analysis(
             exec_repo=exec_repo, port=port,
@@ -108,6 +115,7 @@ def run_cinematic_analysis(
             profile = parse_shot_profile(outcome.raw_text)
         except Exception as exc:
             logger.warning("shot %s profile parse failed: %s", shot.index, exc)
+            report_progress("shot_profiles", shot_number, len(ordered))
             continue
         bundle.shot_profiles[shot.index] = profile
 
@@ -145,9 +153,11 @@ def run_cinematic_analysis(
             )
         except Exception as exc:
             logger.warning("shot %s color stats failed: %s", shot.index, exc)
+        report_progress("shot_profiles", shot_number, len(ordered))
 
     # ---- 2. 时序运动（FR-022/023，视觉-only 视频） ----
     movement_segments: list[MovementSegment] = []
+    report_progress("movement", 0, 1)
     try:
         outcome = run_video_analysis(
             exec_repo=exec_repo, port=port,
@@ -161,6 +171,7 @@ def run_cinematic_analysis(
     except Exception as exc:
         logger.warning("movement analysis failed: %s", exc)
         movement_segments = []
+    report_progress("movement", 1, 1)
     bundle.movement_segments = movement_segments
     for shot in ordered:
         mid = (shot.start_us + shot.end_us) / 2 / 1e6
@@ -171,6 +182,7 @@ def run_cinematic_analysis(
     # ---- 3. 声音事件（FR-033/034，独立音轨） ----
     audio_events: list[AudioEvent] = []
     if audio_uri:
+        report_progress("audio_events", 0, 1)
         try:
             from app.application.cinematic_analysis import AUDIO_EVENTS_PROMPT
 
@@ -185,9 +197,11 @@ def run_cinematic_analysis(
         except Exception as exc:
             logger.warning("audio events failed: %s", exc)
             audio_events = []
+        report_progress("audio_events", 1, 1)
     bundle.audio_events = audio_events
 
     # ---- 4. 确定性聚合：节奏/转场/声画/情绪/Sequence ----
+    report_progress("finalizing", 0, 1)
     bundle.rhythm = compute_rhythm(ordered)
     if skip_transition_detection:
         # 导入时间轴来自 OmniShotCut；不再用 FFmpeg 的另一套切点冒充转场分数。
@@ -228,6 +242,7 @@ def run_cinematic_analysis(
     )
     (out / "report.md").write_text(report, encoding="utf-8")
     (out / "bundle.json").write_text(bundle.model_dump_json(indent=1), encoding="utf-8")
+    report_progress("finalizing", 1, 1)
 
     return CinematicPipelineResult(
         bundle=bundle, report_markdown=report,

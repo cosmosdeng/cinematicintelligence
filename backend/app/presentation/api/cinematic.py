@@ -81,12 +81,23 @@ def _execute(run_id: UUID) -> None:
                         timestamp_us=row.timestamp_us, image_uri=row.image_uri,
                     )
         settings = get_settings()
-        audio_uri = _extract_audio(media.source_uri)
 
         set_stage(run, "cinematic", "running")
+        task_runner.report_stage_progress(
+            run, "cinematic", phase="preparing", completed=0, total=1
+        )
         run_repo.save(run)
         session.commit()
 
+        def report_progress(phase: str, completed: int, total: int) -> None:
+            task_runner.report_stage_progress(
+                run, "cinematic", phase=phase, completed=completed, total=total
+            )
+            run_repo.save(run)
+            session.commit()
+
+        audio_uri = _extract_audio(media.source_uri)
+        report_progress("preparing", 1, 1)
         run_cinematic_analysis(
             run_id=run_id,
             media_asset_id=media.id,
@@ -106,6 +117,7 @@ def _execute(run_id: UUID) -> None:
             ),
             cancel_event=task_runner.get_cancel_event(run_id),
             commit_fn=session.commit,
+            progress_fn=report_progress,
         )
         set_stage(run, "cinematic", "succeeded")
         run_repo.save(run)
@@ -145,9 +157,13 @@ def post_cinematic_analysis(
             status.HTTP_409_CONFLICT,
             detail=f"任务状态 {run.status}，影视分析需要已完成的 Shot 分析",
         )
-    stage = run.config_json.get("stages", {}).get("cinematic", {})
-    if stage.get("status") in ("queued", "running"):
+    stages = run.config_json.get("stages", {})
+    if stages.get("cinematic", {}).get("status") in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="影视分析已在进行中")
+    if stages.get("person", {}).get("status") in ("queued", "running"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="人物关联正在进行中，请等待完成后再运行影视分析"
+        )
     set_stage(run, "cinematic", "queued")
     SqlAlchemyAnalysisRunRepository(db).save(run)
     db.commit()

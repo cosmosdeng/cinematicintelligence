@@ -165,3 +165,43 @@ def test_pipeline_hand_only_no_entity(tmp_path: Path):
     assert result.occurrences == []
     assert len(result.observations) == 1  # 保留观察但不建实体
     assert result.observations[0].epistemic_status == "observed"
+
+
+def test_pipeline_reports_detection_clustering_and_persisting_progress(tmp_path: Path):
+    shots, frames = _build_shots(4)
+    port = FakePort(detect_texts=[DETECT_A, DETECT_B, DETECT_A, DETECT_B])
+    progress: list[tuple[str, int, int]] = []
+
+    result = run_person_pipeline(
+        run_id=uuid4(),
+        project_id=uuid4(),
+        media_asset_id=uuid4(),
+        shots=shots,
+        frames_by_shot=frames,
+        port=port,
+        exec_repo=FakeRepo(),
+        evidence_repo=FakeRepo(),
+        observation_repo=FakeRepo(),
+        entity_repo=FakeRepo(),
+        occurrence_repo=FakeRepo(),
+        output_dir=tmp_path,
+        progress_fn=lambda phase, completed, total: progress.append((phase, completed, total)),
+    )
+
+    detection = [item for item in progress if item[0] == "person_detection"]
+    assert detection == [
+        ("person_detection", 0, 4),
+        ("person_detection", 1, 4),
+        ("person_detection", 2, 4),
+        ("person_detection", 3, 4),
+        ("person_detection", 4, 4),
+    ]
+    clustering = [item for item in progress if item[0] == "person_clustering"]
+    assert clustering[0] == ("person_clustering", 0, 4)
+    assert clustering[-1] == ("person_clustering", 4, 4)
+    persisting = [item for item in progress if item[0] == "person_persisting"]
+    assert persisting == [
+        ("person_persisting", 0, len(result.entities)),
+        ("person_persisting", 1, len(result.entities)),
+        ("person_persisting", 2, len(result.entities)),
+    ]

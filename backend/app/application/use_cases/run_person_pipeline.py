@@ -61,17 +61,25 @@ def run_person_pipeline(
     compare_fn: Callable[[PersonMention, PersonMention], dict] | None = None,
     cancel_event: Any | None = None,
     commit_fn: Any | None = None,
+    progress_fn: Callable[[str, int, int], None] | None = None,
 ) -> PersonPipelineResult:
     cfg = config or ImageAnalysisConfig(max_new_tokens=512)
     result = PersonPipelineResult()
 
+    def report(phase: str, completed: int, total: int) -> None:
+        if progress_fn is not None:
+            progress_fn(phase, completed, total)
+
     # ---- 阶段 1：单帧人物检测（观察） ----
-    for shot in sorted(shots, key=lambda s: s.index):
+    ordered = sorted(shots, key=lambda s: s.index)
+    report("person_detection", 0, len(ordered))
+    for shot_number, shot in enumerate(ordered, start=1):
         if cancel_event is not None and cancel_event.is_set():
             result.cancelled = True
             return result
         frame = frames_by_shot.get(shot.id)
         if frame is None:
+            report("person_detection", shot_number, len(ordered))
             continue
         outcome = run_image_analysis(
             exec_repo=exec_repo,
@@ -124,6 +132,7 @@ def run_person_pipeline(
             )))
         if commit_fn:
             commit_fn()
+        report("person_detection", shot_number, len(ordered))
 
     # ---- 阶段 2：成对身份比较 + 保守聚合 ----
     def _default_compare(m1: PersonMention, m2: PersonMention) -> dict:
@@ -145,12 +154,18 @@ def run_person_pipeline(
         return comparison
 
     comparator = compare_fn or _default_compare
-    clusters, comparisons = cluster_mentions(result.mentions, comparator)
+    report("person_clustering", 0, len(result.mentions))
+    clusters, comparisons = cluster_mentions(
+        result.mentions,
+        comparator,
+        progress_fn=lambda completed, total: report("person_clustering", completed, total),
+    )
     result.clusters = clusters
     result.comparisons = comparisons
 
     # ---- 阶段 3：持久化 Entity / Occurrence / 关联观察 ----
-    for cluster in clusters:
+    report("person_persisting", 0, max(1, len(clusters)))
+    for cluster_number, cluster in enumerate(clusters, start=1):
         entity = entity_repo.add(Entity(
             project_id=project_id,
             entity_type="person",
@@ -200,6 +215,7 @@ def run_person_pipeline(
                 if (match or {}).get("model_execution_id") else None,
                 epistemic_status=EpistemicStatus.inferred,
             )))
+        report("person_persisting", cluster_number, max(1, len(clusters)))
 
     for comparison in comparisons:
         if comparison["decision"] == "unknown" or (

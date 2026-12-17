@@ -11,6 +11,7 @@
 import logging
 import threading
 from contextvars import ContextVar
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -117,10 +118,39 @@ def set_stage(
     stages = run.config_json.setdefault("stages", {})
     entry = stages.setdefault(name, {})
     entry["status"] = status
+    if status == "queued":
+        # A new invocation must not display the previous run's progress.
+        entry.pop("progress", None)
+        entry.pop("error", None)
     if cache_key is not None:
         entry["cache_key"] = cache_key
     if error is not None:
         entry["error"] = error
+
+
+def report_stage_progress(
+    run: Any,
+    name: str,
+    *,
+    phase: str,
+    completed: int,
+    total: int,
+) -> None:
+    """Store durable, pollable progress under config_json['stages'][name]['progress'].
+
+    The caller persists+commits the run. `percent` is progress within the current
+    phase; phases such as shot profile loops may have many expensive steps.
+    """
+    total = max(0, int(total))
+    completed = max(0, min(int(completed), total)) if total else 0
+    entry = run.config_json.setdefault("stages", {}).setdefault(name, {})
+    entry["progress"] = {
+        "phase": phase,
+        "completed": completed,
+        "total": total,
+        "percent": round(completed * 100.0 / total, 1) if total else 0.0,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def get_stage(run: Any, name: str) -> dict:

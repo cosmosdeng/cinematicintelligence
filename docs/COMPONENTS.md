@@ -43,5 +43,16 @@ Observation / Inference / 证据 → 人工审阅 → 导出
   驱动 FilmMind 理解（人物、影视语义、叙事），不会由 FilmSens 自动推送或代替理解。
 - 历史名称已全局停用；FilmSens 中遗留的人物/因果/情绪等语义实验模块不是 FilmMind 的权威输出，也不进入平台的权威 Observation。
 
+## FilmMind 运行进度
+
+工作区每 1.5 秒轮询 Run，读取 `config_json.stages.{cinematic,person}`：
+
+- 阶段 `queued/running` 时显示进度条（queued 或尚未回报时为不确定进度动画）；回报后显示当前阶段、百分比、
+  已完成/总数与更新时间。人物关联与影视分析同时排队/运行时各显示一条；有任务进行时两个运行按钮都禁用，避免并发触发。
+- 后端在昂贵步骤前后把进度写入对应阶段的 `progress`：
+  `{phase, completed, total, percent, updated_at}`。影视分析阶段为 `preparing → shot_profiles → movement →
+  audio_events → finalizing`；人物关联阶段为 `person_detection → person_clustering → person_persisting`。
+- 进度随阶段持久化在 Run 上，页面刷新/重开仍可见；阶段结束后下一次轮询自动加载新结果。
+
 部署与交接细节见 [`FILMSENS_INTEGRATION.md`](FILMSENS_INTEGRATION.md)，Windows 运行见
 [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md)。

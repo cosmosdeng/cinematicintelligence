@@ -57,8 +57,18 @@ def _execute_person_analysis(run_id: UUID) -> None:
                     )
 
         set_stage(run, "person", "running")
+        task_runner.report_stage_progress(
+            run, "person", phase="person_detection", completed=0, total=len(shots)
+        )
         run_repo.save(run)
         session.commit()
+
+        def report_progress(phase: str, completed: int, total: int) -> None:
+            task_runner.report_stage_progress(
+                run, "person", phase=phase, completed=completed, total=total
+            )
+            run_repo.save(run)
+            session.commit()
 
         result = run_person_pipeline(
             run_id=run_id,
@@ -75,6 +85,7 @@ def _execute_person_analysis(run_id: UUID) -> None:
             output_dir=get_settings().data_dir / "model_outputs",
             cancel_event=task_runner.get_cancel_event(run_id),
             commit_fn=session.commit,
+            progress_fn=report_progress,
         )
         if result.cancelled:
             set_stage(run, "person", "cancelled")
@@ -121,9 +132,13 @@ def post_person_analysis(
             status.HTTP_409_CONFLICT,
             detail=f"分析任务状态为 {run.status}，人物分析需要已完成的 Shot 分析",
         )
-    stage = run.config_json.get("stages", {}).get("person", {})
-    if stage.get("status") in ("queued", "running"):
+    stages = run.config_json.get("stages", {})
+    if stages.get("person", {}).get("status") in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="人物分析已在进行中")
+    if stages.get("cinematic", {}).get("status") in ("queued", "running"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="影视分析正在进行中，请等待完成后再运行人物关联"
+        )
     set_stage(run, "person", "queued")
     SqlAlchemyAnalysisRunRepository(db).save(run)
     db.commit()

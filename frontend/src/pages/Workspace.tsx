@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Entity, Evidence, Observation, SequenceInfo, Shot, Transcription } from "../types";
+import RunProgress, { isStageActive } from "../components/RunProgress";
+import type { AnalysisRun, Entity, Evidence, Observation, SequenceInfo, Shot, Transcription } from "../types";
 import { fmtTime } from "../types";
 
 interface Props {
@@ -23,6 +24,8 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const [editFor, setEditFor] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const [run, setRun] = useState<AnalysisRun | null>(null);
+  const wasActiveRef = useRef(false);
 
   const reloadAll = async () => {
     try {
@@ -46,6 +49,35 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
 
   useEffect(() => {
     reloadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runId]);
+
+  useEffect(() => {
+    let alive = true;
+    let timer: number | undefined;
+    wasActiveRef.current = false;
+    const poll = async () => {
+      try {
+        const latest = await api.getRun(runId);
+        if (!alive) return;
+        setRun(latest);
+        const active =
+          isStageActive(latest, "cinematic") || isStageActive(latest, "person");
+        if (wasActiveRef.current && !active) {
+          // 阶段刚结束：自动加载新生成的镜头字段、观察或人物档案。
+          await reloadAll();
+        }
+        wasActiveRef.current = active;
+      } catch {
+        // 保留最后一次已知进度；下一次轮询继续尝试。
+      }
+      if (alive) timer = window.setTimeout(poll, 1500);
+    };
+    poll();
+    return () => {
+      alive = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
 
@@ -99,13 +131,23 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
     try {
       if (kind === "cinematic") await api.triggerCinematic(runId);
       else await api.triggerPerson(runId);
-      setError("任务已在后台启动，完成后点'刷新'加载结果");
+      setError(null);
+      setRun(await api.getRun(runId));
     } catch (e) {
       setError(String(e));
+      try {
+        setRun(await api.getRun(runId));
+      } catch {
+        // 保留错误信息；进度轮询会继续更新。
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  const cinematicActive = isStageActive(run, "cinematic");
+  const personActive = isStageActive(run, "person");
+  const anyStageActive = cinematicActive || personActive;
 
   return (
     <div className="workspace">
@@ -113,14 +155,25 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
         <button className="secondary" onClick={onBack}>← 返回</button>
         <h2 style={{ margin: 0 }}>分析工作区</h2>
         <button className="secondary" onClick={reloadAll}>刷新</button>
-        <button className="secondary" disabled={busy} onClick={() => trigger("cinematic")}>
-          运行影视分析
+        <button
+          className="secondary"
+          disabled={busy || anyStageActive}
+          onClick={() => trigger("cinematic")}
+          title={anyStageActive ? "请等待当前 FilmMind 任务完成" : undefined}
+        >
+          {cinematicActive ? "影视分析进行中…" : "运行影视分析"}
         </button>
-        <button className="secondary" disabled={busy} onClick={() => trigger("person")}>
-          运行人物关联
+        <button
+          className="secondary"
+          disabled={busy || anyStageActive}
+          onClick={() => trigger("person")}
+          title={anyStageActive ? "请等待当前 FilmMind 任务完成" : undefined}
+        >
+          {personActive ? "人物关联进行中…" : "运行人物关联"}
         </button>
         <button onClick={onExport}>导出</button>
       </div>
+      <RunProgress run={run} />
       {error && <div className="muted">⚠ {error}</div>}
 
       <div className="workspace-top">
