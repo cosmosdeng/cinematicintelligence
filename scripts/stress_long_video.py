@@ -49,7 +49,7 @@ def build_long_video(target_minutes: float) -> Path:
     copies = max(2, int(target_minutes * 60 / 64.33 + 0.5))
     print(f"[gen] concat {copies} 段（约 {copies * 64.33 / 60:.1f} 分钟）→ {out}")
     lst = STRESS_DIR / "concat.txt"
-    lst.write_text("".join(f"file '{src}'\n" for _ in range(copies)))
+    lst.write_text("".join(f"file '{src}'\n" for _ in range(copies)), encoding="utf-8")
     cmd = [
         "/usr/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-f", "concat", "-safe", "0", "-i", str(lst),

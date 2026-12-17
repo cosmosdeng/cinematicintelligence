@@ -124,7 +124,7 @@ def test_run_video_analysis_structured(tmp_path: Path):
     assert outcome.execution.status == "succeeded"
     assert outcome.execution.duration_ms == 1234
     assert outcome.execution.resource_json["gpu_name"] == "FAKE"
-    saved = json.loads(Path(outcome.execution.output_uri).read_text())
+    saved = json.loads(Path(outcome.execution.output_uri).read_text(encoding="utf-8"))
     assert saved["raw_text"] == GOOD_JSON
     assert saved["structured"]["summary"]
     assert saved["parse_error"] is None
@@ -163,7 +163,7 @@ def test_run_video_analysis_parse_fail_saves_error(tmp_path: Path):
     assert outcome.structured is None
     assert outcome.execution.status == "failed"
     assert outcome.execution.error_json["stage"] == "parse"
-    saved = json.loads(Path(outcome.execution.output_uri).read_text())
+    saved = json.loads(Path(outcome.execution.output_uri).read_text(encoding="utf-8"))
     assert saved["parse_error"]
 
 

@@ -66,7 +66,8 @@ def _clean_tables() -> None:
             text(
                 "TRUNCATE projects, media_assets, analysis_runs, scenes, shots, "
                 "frames, model_executions, entities, evidence, entity_occurrences, "
-                "observations, sequences, annotations CASCADE"
+                "observations, sequences, annotations, filmsens_imports, "
+                "transcriptions, transcript_segments CASCADE"
             )
         )
         session.commit()

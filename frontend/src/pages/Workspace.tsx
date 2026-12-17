@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Entity, Evidence, Observation, SequenceInfo, Shot } from "../types";
+import type { Entity, Evidence, Observation, SequenceInfo, Shot, Transcription } from "../types";
 import { fmtTime } from "../types";
 
 interface Props {
@@ -16,6 +16,7 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
   const [sequences, setSequences] = useState<SequenceInfo[]>([]);
   const [observations, setObservations] = useState<Observation[]>([]);
   const [entities, setEntities] = useState<Entity[]>([]);
+  const [transcript, setTranscript] = useState<Transcription | null>(null);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [selectedShot, setSelectedShot] = useState<Shot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,16 +26,18 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
 
   const reloadAll = async () => {
     try {
-      const [sh, seq, obs, ent] = await Promise.all([
+      const [sh, seq, obs, ent, tx] = await Promise.all([
         api.listRunShots(runId),
         api.listSequences(runId),
         api.listObservations(runId),
         api.listEntities(runId),
+        api.getTranscript(runId).catch(() => null),
       ]);
       setShots(sh);
       setSequences(seq);
       setObservations(obs);
       setEntities(ent);
+      setTranscript(tx);
       setError(null);
     } catch (e) {
       setError(String(e));
@@ -134,7 +137,7 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
 
         <div className="inspector">
           <div className="panel">
-            <h3>Analysis Inspector</h3>
+            <h3>FilmMind · Analysis Inspector</h3>
             {!selectedShot && <div className="muted">点击时间轴选择 Shot</div>}
             {selectedShot && (
               <>
@@ -236,6 +239,24 @@ export default function Workspace({ mediaId, runId, onExport, onBack }: Props) {
                   )}
                   {evidence.length === 0 && <div className="muted">无</div>}
                 </div>
+
+                {transcript && transcript.segments.some((s) => s.shot_index === selectedShot.index) && (
+                  <>
+                    <h3 style={{ marginTop: 14 }}>对白转写（上游证据）</h3>
+                    <div className="muted">
+                      {transcript.source ?? transcript.model ?? "—"} ｜ {transcript.status}
+                      {transcript.language ? ` ｜ ${transcript.language}` : ""}
+                    </div>
+                    {transcript.segments
+                      .filter((s) => s.shot_index === selectedShot.index)
+                      .map((s) => (
+                        <div key={s.id} style={{ margin: "6px 0" }}>
+                          <span className="muted">{fmtTime(s.start_us)}–{fmtTime(s.end_us)} </span>
+                          {s.text}
+                        </div>
+                      ))}
+                  </>
+                )}
 
                 {entities.length > 0 && (
                   <>

@@ -1,6 +1,7 @@
 import re
 import subprocess
 from pathlib import Path
+from app.config import default_ffmpeg_path
 
 from app.domain.timeline import ShotBoundary
 
@@ -20,7 +21,7 @@ class FFmpegSceneDetector:
     分数越高于阈值越可能是硬切。实现 SceneDetectionPort。
     """
 
-    def __init__(self, ffmpeg_path: str = "/usr/bin/ffmpeg"):
+    def __init__(self, ffmpeg_path: str = default_ffmpeg_path()):
         self._ffmpeg_path = ffmpeg_path
 
     def detect_boundaries(self, path: Path, threshold: float = 0.3) -> list[ShotBoundary]:
@@ -37,7 +38,8 @@ class FFmpegSceneDetector:
         ]
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=_timeout_s()
+                cmd, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=_timeout_s()
             )
         except FileNotFoundError as exc:
             raise ValueError(f"找不到 ffmpeg: {self._ffmpeg_path}") from exc

@@ -43,7 +43,7 @@ def test_evaluate_metrics():
 
 def test_annotation_file_sane():
     data = json.loads(
-        (PROJECT_ROOT / "tests" / "annotations" / "test_mov_shots.json").read_text()
+        (PROJECT_ROOT / "tests" / "annotations" / "test_mov_shots.json").read_text(encoding="utf-8")
     )
     shots = data["shots"]
     boundaries = data["boundaries_us"]

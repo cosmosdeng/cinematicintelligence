@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FilmSens · 电影视听结构化反写</title>
+  <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #151a24;
+      --panel-2: #1b2230;
+      --line: #2a3344;
+      --text: #e6ebf2;
+      --muted: #8b97a8;
+      --accent: #5eead4;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+    button { font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; background: var(--panel-2); color: var(--text); transition: .15s; }
+    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input, select { font: inherit; background: #0f141d; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 700; font-size: 17px; letter-spacing: .5px; }
+    .brand span { color: var(--accent); font-size: 11px; margin-left: 6px; }
+    #videoPath { width: 300px; }
+    .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+    .status { width: 100%; font-size: 12px; color: var(--accent); min-height: 18px; }
+    .status.error { color: var(--danger); }
+    .layout { display: grid; grid-template-columns: 270px minmax(420px, 1fr) 330px; height: calc(100vh - 82px); min-height: 620px; }
+    .panel { background: var(--panel); border-right: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; }
+    .panel:last-child { border-right: 0; border-left: 1px solid var(--line); }
+    .panel-title { padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    .panel-title small { color: var(--muted); font-weight: 400; }
+    .scroll { overflow-y: auto; padding: 10px; flex: 1; }
+    .shot { display: flex; gap: 10px; padding: 8px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
+    .shot:hover { background: var(--panel-2); }
+    .shot.active { border-color: var(--accent); background: #14262a; }
+    .shot img { width: 68px; height: 42px; object-fit: cover; border-radius: 5px; background: #080b10; }
+    .shot .sid { font-weight: 600; font-size: 12px; }
+    .shot .tc { color: var(--muted); font-size: 11px; }
+    .shot .desc { font-size: 11px; color: #b9c4d2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 20px; background: #243043; color: var(--muted); }
+    .badge.ok { background: #14342a; color: var(--ok); }
+    .badge.warn { background: #3a2a18; color: #fbbf24; }
+    .center { display: grid; grid-template-rows: minmax(220px, 42%) 1fr; min-width: 0; }
+    .player-wrap { background: #05070b; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; border-bottom: 1px solid var(--line); }
+    .video-stage { position: relative; display: flex; max-width: 100%; max-height: 100%; }
+    video { max-width: 100%; max-height: 100%; border-radius: 8px; }
+    .video-overlay { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: none; font-family: SimHei, "Microsoft YaHei", sans-serif; font-weight: 700; font-size: 15px; color: #39ff14; -webkit-text-stroke: 1px #d3d3d3; text-shadow: 0 0 2px #d3d3d3, 1px 1px 0 #d3d3d3, -1px -1px 0 #d3d3d3; background: rgba(0, 0, 0, 0.35); border-radius: 5px; padding: 3px 12px; white-space: nowrap; }
+    #toast { position: fixed; right: 20px; bottom: 20px; max-width: 380px; background: #1b2230; border: 1px solid var(--accent); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 12px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 50; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #playerInfo { color: var(--muted); font-size: 12px; padding-top: 6px; }
+    .timeline { position: relative; width: 100%; height: 22px; margin-top: 8px; background: #111826; border: 1px solid var(--line); border-radius: 6px; }
+    .timeline-track { position: absolute; left: 8px; right: 8px; top: 10px; height: 2px; background: #2a3344; }
+    .marker { position: absolute; top: 2px; width: 2px; height: 18px; background: var(--accent-2); cursor: pointer; }
+    .marker.active { background: var(--accent); }
+    .marker::after { content: attr(data-label); display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #0b1018; border: 1px solid var(--line); color: var(--text); padding: 4px 8px; border-radius: 6px; font-size: 11px; z-index: 10; pointer-events: none; }
+    .marker:hover::after { display: block; }
+    .detail-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 12px 16px; }
+    .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    .card label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .card .value { word-break: break-word; }
+    .card input { width: 100%; }
+    .card button { margin-top: 6px; padding: 4px 8px; font-size: 11px; }
+    .desc-card { grid-column: 1 / -1; }
+    .desc-card textarea { width: 100%; min-height: 58px; resize: vertical; background: #0f141d; border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 8px; }
+    .evidence-row { padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+    .tc-link { color: var(--accent); background: none; border: 0; padding: 0; font-size: 12px; }
+    .agent-chat { flex: 1; overflow-y: auto; padding: 12px; }
+    .msg { padding: 10px; border-radius: 10px; margin-bottom: 10px; background: var(--panel-2); font-size: 12px; word-break: break-word; }
+    .msg.user { background: #1d2440; }
+    .msg .refs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+    .ask-row { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+    .ask-row input { flex: 1; min-width: 0; }
+    .empty { color: var(--muted); padding: 16px; text-align: center; }
+    h4 { margin: 14px 16px 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">FilmSens <span>v0.2</span></div>
+    <select id="projectSelect"><option value="">选择已有项目…</option></select>
+    <input id="videoPath" placeholder="本地视频绝对路径，例如 C:\Videos\test.mp4">
+    <button id="createBtn">创建项目</button>
+    <button id="detectBtn" disabled>镜头检测</button>
+    <button id="analyzeBtn" disabled>叙事分析</button>
+    <button id="validateBtn" disabled>证据校验</button>
+    <button id="exportBtn" disabled>导出 Markdown</button>
+    <button id="exportCsvBtn" disabled>导出 CSV</button>
+    <button id="exportHtmlBtn" disabled>HTML 报告</button>
+    <button id="exportScriptBtn" disabled>结构化剧本</button>
+    <button id="sendCiBtn" disabled>发送到 CI</button>
+    <div class="meta" id="projectMeta">未创建项目</div>
+    <div class="status" id="status">就绪。接入模型请编辑 config.json。</div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <div class="panel-title">镜头列表 <small id="shotCount">0 镜头</small></div>
+      <div class="scroll" id="shotList"><div class="empty">先创建项目并执行镜头检测</div></div>
+    </aside>
+
+    <section class="center">
+      <div class="player-wrap">
+        <div class="video-stage">
+          <video id="player" controls preload="metadata"></video>
+          <div class="video-overlay"><span id="overlayShot">--</span><span id="overlayTime">00:00:00:00</span></div>
+        </div>
+        <div id="playerInfo">时间码：-- / --</div>
+        <div class="timeline" id="timeline"><div class="timeline-track"></div><div id="markers"></div></div>
+      </div>
+      <div class="panel" style="border:0">
+        <div class="detail-head" id="detailHead">选择一个镜头查看字段级分析结果</div>
+        <div class="scroll" id="detailContent"><div class="empty">镜头参数、语义、声音、剪辑、情感与证据在此显示</div></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-title">电影理解 Agent <small>仅引用已检索镜头</small></div>
+      <div class="agent-chat" id="chat"><div class="msg">提问示例：这段剪辑如何建立紧张感？男主角何时开始怀疑？</div></div>
+      <div class="ask-row">
+        <input id="question" placeholder="输入关于影片的问题">
+        <button id="askBtn" disabled>提问</button>
+      </div>
+    </aside>
+  </main>
+  <div id="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const state = { projectId: null, shots: [], current: null, characters: [], causality: [] };
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function setStatus(text, kind = '') {
+      $('status').textContent = text;
+      $('status').className = 'status ' + kind;
+    }
+    let toastTimer = null;
+    function showToast(text) {
+      const toast = $('toast');
+      toast.textContent = text;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+    }
+    function formatFrameTimecode(seconds, fps) {
+      const rate = Math.max(1, Math.round(Number(fps) || 24));
+      const total = Math.max(0, Math.floor((Number(seconds) || 0) * rate));
+      const hh = Math.floor(total / (3600 * rate));
+      const mm = Math.floor(total / (60 * rate)) % 60;
+      const ss = Math.floor(total / rate) % 60;
+      const ff = total % rate;
+      return [hh, mm, ss, ff].map(n => String(n).padStart(2, '0')).join(':');
+    }
+    function currentShotAt(time) {
+      return state.shots.find(s => time >= s.timecode.start && time < s.timecode.end) || state.current;
+    }
+    function updateOverlay() {
+      const shot = currentShotAt($('player').currentTime || 0);
+      $('overlayShot').textContent = shot ? shot.shot_id : '--';
+      $('overlayTime').textContent = formatFrameTimecode($('player').currentTime || 0, shot?.timecode?.fps);
+    }
+    function workStateKey(projectId) {
+      return `filmsens.workstate.${projectId}`;
+    }
+    function persistWorkState() {
+      if (!state.projectId) return null;
+      const saved = {
+        shotId: state.current?.shot_id || null,
+        time: Number($('player').currentTime) || 0,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(workStateKey(state.projectId), JSON.stringify(saved));
+      return saved;
+    }
+    function restoreWorkState(projectId) {
+      try {
+        return JSON.parse(localStorage.getItem(workStateKey(projectId)) || 'null');
+      } catch (e) {
+        return null;
+      }
+    }
+    async function api(path, options = {}) {
+      const response = await fetch(path, options);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.detail || `HTTP ${response.status}`);
+      return data;
+    }
+    function form(fields) {
+      const body = new FormData();
+      Object.entries(fields).forEach(([k, v]) => body.append(k, v));
+      return { method: 'POST', body };
+    }
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function pollTask(taskId) {
+      for (let i = 0; i < 1200; i++) {
+        const task = await api('/task/' + taskId);
+        setStatus(`${task.stage || task.kind} · ${(task.progress * 100).toFixed(0)}% · ${task.done}/${task.total || '?'}`);
+        if (task.status === 'completed') return task;
+        if (task.status === 'failed') throw new Error(task.error || '任务失败');
+        await delay(600);
+      }
+      throw new Error('任务超时');
+    }
+
+    async function loadProjectList(preferredId = null) {
+      try {
+        const data = await api('/projects');
+        const select = $('projectSelect');
+        const current = preferredId || select.value || state.projectId || '';
+        select.innerHTML = '<option value="">选择已有项目…</option>' + data.projects.map(p =>
+          `<option value="${esc(p.project_id)}">${esc(p.project_id)} · ${esc(p.name || '')} · ${p.shot_count} 镜头 · ${esc(p.status)}</option>`
+        ).join('');
+        if (current && data.projects.some(p => p.project_id === current)) {
+          select.value = current;
+        } else if (!state.projectId && data.projects.length) {
+          select.value = data.projects[0].project_id;
+        }
+        return data.projects;
+      } catch (e) { setStatus('加载项目列表失败：' + e.message, 'error'); return []; }
+    }
+
+    async function openProject(projectId) {
+      if (!projectId) {
+        state.projectId = null;
+        state.shots = [];
+        state.current = null;
+        $('projectMeta').textContent = '未创建项目';
+        $('shotList').innerHTML = '<div class="empty">先创建项目并执行镜头检测</div>';
+        $('shotCount').textContent = '0 镜头';
+        $('player').removeAttribute('src');
+        ['detectBtn', 'analyzeBtn', 'validateBtn', 'exportBtn', 'exportCsvBtn', 'exportHtmlBtn', 'exportScriptBtn', 'sendCiBtn', 'askBtn'].forEach(id => $(id).disabled = true);
+        return;
+      }
+      try {
+        const data = await api('/project/' + projectId);
+        state.projectId = projectId;
+        const info = data.meta.info || {};
+        $('projectMeta').textContent = `${projectId} · ${info.name || ''} · ${info.duration || '?'}s · ${info.width || '?'}x${info.height || '?'}`;
+        $('player').src = `/project/${projectId}/media`;
+        ['detectBtn', 'analyzeBtn', 'validateBtn', 'exportBtn', 'exportCsvBtn', 'exportHtmlBtn', 'exportScriptBtn', 'sendCiBtn', 'askBtn'].forEach(id => $(id).disabled = false);
+        state.current = null;
+        const [characterData, causalityData, soundData] = await Promise.all([
+          api(`/project/${projectId}/characters`),
+          api(`/project/${projectId}/causality`),
+          api(`/project/${projectId}/sound-relationship`).catch(() => ({}))
+        ]);
+        state.characters = characterData.characters || [];
+        state.causality = causalityData.relations || [];
+        state.soundRelationship = soundData;
+        await loadShots();
+        const saved = restoreWorkState(projectId);
+        if (saved) {
+          if (saved.shotId && state.shots.some(s => s.shot_id === saved.shotId)) selectShot(saved.shotId);
+          const resume = () => { $('player').currentTime = Number(saved.time) || 0; updateOverlay(); };
+          if ($('player').readyState >= 1) resume();
+          else $('player').addEventListener('loadedmetadata', resume, { once: true });
+        }
+        setStatus(`已打开项目 ${projectId}${saved ? '，已恢复上次工作状态' : ''}`);
+      } catch (e) { setStatus('打开项目失败：' + e.message, 'error'); }
+    }
+
+    async function createProject() {
+      try {
+        const previousId = state.projectId;
+        let savedNote = '';
+        if (previousId) {
+          const saved = persistWorkState();
+          savedNote = `已保存项目 ${previousId} 的工作状态（${saved?.shotId || '无选中镜头'} / ${(saved?.time || 0).toFixed(1)}s）`;
+        }
+        setStatus('正在读取媒体信息（完整 SHA-256 可能需要几秒）…');
+        const data = await api('/project/create', form({ video_path: $('videoPath').value.trim() }));
+        await loadProjectList(data.project_id);
+        await openProject(data.project_id);
+        const info = data.meta.info || {};
+        setStatus(`项目 ${data.project_id} 已创建${(info.warnings || []).length ? '（有警告：' + info.warnings.join('; ') + '）' : ''}`);
+        if (savedNote) showToast(savedNote + `；已打开新项目 ${data.project_id}`);
+      } catch (e) { setStatus('创建失败：' + e.message, 'error'); }
+    }
+
+    async function detect() {
+      try {
+        const task = await api(`/project/${state.projectId}/detect`, form({}));
+        await pollTask(task.id);
+        await loadShots();
+        await loadProjectList(state.projectId);
+        setStatus('镜头检测完成');
+      } catch (e) { setStatus('检测失败：' + e.message, 'error'); }
+    }
+    async function analyze() {
+      try {
+        const task = await api(`/project/${state.projectId}/analyze`, form({}));
+        await pollTask(task.id);
+        await loadShots();
+        await loadProjectList(state.projectId);
+        setStatus('叙事/剪辑/情感分析完成');
+      } catch (e) { setStatus('分析失败：' + e.message, 'error'); }
+    }
+    async function validate() {
+      try {
+        const data = await api(`/project/${state.projectId}/validate`, form({}));
+        const failed = data.summary.failed;
+        setStatus(`校验：${data.summary.passed}/${data.summary.shot_count} 镜头通过${failed ? '，失败镜头 ' + failed + ' 个' : ''}`, failed ? 'error' : '');
+      } catch (e) { setStatus('校验失败：' + e.message, 'error'); }
+    }
+    async function exportMd() {
+      try {
+        const data = await api(`/project/${state.projectId}/export/md`);
+        const blob = new Blob([data.markdown], { type: 'text/markdown;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${state.projectId}_report.md`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        setStatus(`报告已生成：${data.path}`);
+      } catch (e) { setStatus('导出失败：' + e.message, 'error'); }
+    }
+
+    function exportCsv() {
+      window.location.href = `/project/${state.projectId}/export/csv`;
+      setStatus('CSV 镜头表已开始下载');
+    }
+
+    function openHtmlReport() {
+      window.open(`/project/${state.projectId}/export/html`, '_blank');
+      setStatus('HTML 报告已在新标签页打开');
+    }
+
+    async function sendToCi() {
+      if (!state.projectId) return;
+      try {
+        setStatus('正在把镜头时间轴与转写发送到 CI…');
+        const sent = await api(`/project/${state.projectId}/send-to-ci`, { method: 'POST' });
+        let ci = sent.response || {};
+        const poll = async () => {
+          const latest = await api(`/project/${state.projectId}/ci-status`);
+          return latest.ci || latest;
+        };
+        const stateOf = ci => ci.workflow_status || ci.run_status || 'queued';
+        for (let i = 0; i < 300; i++) {
+          if (['succeeded', 'failed', 'cancelled'].includes(stateOf(ci))) break;
+          await delay(2000);
+          try { ci = await poll(); } catch (e) {
+            setStatus('已发送到 CI，暂时无法读取状态：' + e.message, 'error');
+            return;
+          }
+          setStatus(`CI Run ${ci.analysis_run_id} · ${stateOf(ci)}`);
+        }
+        if (stateOf(ci) === 'succeeded') {
+          setStatus(`CI 分析工作流完成：${ci.analysis_run_id}（可在 CI 工作区查看与导出）`);
+          showToast('已发送到 CI，镜头时间轴、转写与后续分析完成');
+        } else if (stateOf(ci) === 'failed') {
+          setStatus(`CI Run 失败：${JSON.stringify(ci.error || '').slice(0, 300)}`, 'error');
+        } else {
+          setStatus(`已发送到 CI：${ci.analysis_run_id} · ${stateOf(ci)}`);
+        }
+      } catch (e) { setStatus('发送到 CI 失败：' + e.message, 'error'); }
+    }
+
+    async function loadShots() {
+      const data = await api(`/project/${state.projectId}/shots`);
+      state.shots = data.shots || [];
+      $('shotCount').textContent = `${state.shots.length} 镜头`;
+      if (!state.shots.length) { $('shotList').innerHTML = '<div class="empty">没有镜头数据</div>'; return; }
+      $('shotList').innerHTML = state.shots.map(s => {
+        const tc = s.timecode || {};
+        const ann = (s.annotations || {}).description || {};
+        const badge = ann.status === 'unavailable' || !s.visual?.description
+          ? '<span class="badge warn">无语义</span>' : '<span class="badge ok">' + esc(ann.status || s.analysis_status) + '</span>';
+        return `<div class="shot" data-id="${esc(s.shot_id)}" ondblclick="openShot('${esc(s.shot_id)}')">
+          <img src="/project/${state.projectId}/keyframe/${esc(s.shot_id)}" alt="">
+          <div style="min-width:0">
+            <div class="sid">${esc(s.shot_id)} ${badge}</div>
+            <div class="tc">${esc(tc.start_tc || (tc.start + 's'))} → ${esc(tc.end_tc || (tc.end + 's'))} · ${esc(s.scene_id || '-')}</div>
+            <div class="desc">${esc(s.visual?.description || '语义分析不可用：请配置视觉模型')}</div>
+          </div>
+        </div>`;
+      }).join('');
+      $('shotList').querySelectorAll('.shot').forEach(el => el.onclick = () => selectShot(el.dataset.id));
+      if (!state.current) selectShot(state.shots[0].shot_id);
+      renderMarkers();
+    }
+
+    function openShot(shotId) {
+      selectShot(shotId);
+      const shot = state.shots.find(s => s.shot_id === shotId);
+      if (shot) {
+        $('player').currentTime = Number(shot.timecode?.start) || 0;
+        updateOverlay();
+        setStatus(`${shotId} 已跳转到 ${shot.timecode?.start_tc || shot.timecode?.start + 's'}`);
+      }
+    }
+
+    function renderMarkers() {
+      const container = $('markers');
+      if (!state.shots.length) { container.innerHTML = ''; return; }
+      const videoDuration = $('player').duration;
+      const duration = (videoDuration && isFinite(videoDuration) && videoDuration > 0)
+        ? videoDuration
+        : Math.max(...state.shots.map(s => Number(s.timecode?.end) || 0));
+      if (!duration) { container.innerHTML = ''; return; }
+      container.innerHTML = state.shots.map(s => {
+        const tc = s.timecode || {};
+        const position = Math.max(0, Math.min(100, (Number(tc.start) || 0) / duration * 100));
+        const label = `${s.shot_id} · ${tc.start_tc || (tc.start + 's')}`;
+        return `<div class="marker" data-label="${esc(label)}" style="left:${position.toFixed(3)}%" onclick="openShot('${esc(s.shot_id)}')" title="${esc(label)}"></div>`;
+      }).join('');
+    }
+
+    function editableField(shot, field, label, section) {
+      const value = section === 'emotion'
+        ? (shot.narrative?.emotional_state?.tension ?? '')
+        : (shot.visual?.[field] ?? '');
+      const ann = (shot.annotations || {})[field] || {};
+      return `<div class="card"><label>${label} · ${esc(ann.status || 'no provenance')}</label>
+        <input id="edit-${field}" value="${esc(value)}">
+        <button onclick="saveRevision('${shot.shot_id}','${field}')">保存修订</button></div>`;
+    }
+
+    function selectShot(shotId) {
+      const shot = state.shots.find(s => s.shot_id === shotId);
+      if (!shot) return;
+      state.current = shot;
+      updateOverlay();
+      document.querySelectorAll('.shot').forEach(el => el.classList.toggle('active', el.dataset.id === shotId));
+      const tc = shot.timecode || {};
+      $('playerInfo').textContent = `${shotId} · 时码 ${tc.start_tc || tc.start + 's'} → ${tc.end_tc || tc.end + 's'} · 时长 ${tc.duration}s · 帧 ${tc.start_frame ?? '-'}-${tc.end_frame ?? '-'}`;
+      $('detailHead').innerHTML = `<strong>${esc(shot.shot_id)}</strong>
+        <span class="badge">${esc(shot.scene_id || '未分组')}</span>
+        <span class="badge ${shot.analysis_status === 'completed' ? 'ok' : 'warn'}">${esc(shot.analysis_status)}</span>
+        <button class="tc-link" onclick="seek(${tc.start})">跳转起点</button>`;
+
+      const audio = shot.audio || {};
+      const audioTypes = ['dialogue', 'music', 'sound_effects', 'ambience'].filter(k => (audio[k] || []).length);
+      const transcript = shot.transcription?.text || '';
+      const transcriptSegments = (shot.transcription?.segments || []).map(s =>
+        `<div><button class="tc-link" onclick="seek(${Number(s.start)})">${esc(s.start)}s</button> ${esc(s.text)}</div>`
+      ).join('');
+      const evidence = (shot.evidence || []).map(e =>
+        `<div class="evidence-row"><span class="badge">${esc(e.type)}</span>
+          <button class="tc-link" onclick="seek(${e.timestamp})">${e.timestamp}s</button>
+          <span>${esc(e.description || '')} ${esc(e.path || '')}</span></div>`).join('') || '<div class="empty">无证据</div>';
+      const motion = shot.annotations?.camera_motion_measurement || {};
+      const linkedCharacters = (shot.narrative?.character_ids || [])
+        .map(id => state.characters.find(c => c.character_id === id))
+        .filter(Boolean);
+      const characterHtml = linkedCharacters.length
+        ? linkedCharacters.map(c => `<div class="evidence-row"><span class="badge">${esc(c.character_id)}</span><span>${esc(c.name)} · ${esc(c.appearance)} · ${esc(c.shot_count)} 镜头</span></div>`).join('')
+        : '<div class="empty">该镜头未关联人物档案</div>';
+      const relatedCausality = state.causality.filter(r => r.from_shot_id === shotId || r.to_shot_id === shotId);
+      const causalityHtml = relatedCausality.length
+        ? relatedCausality.map(r => `<div class="evidence-row"><span class="badge">${esc(r.relation)}</span><span>${esc(r.from_shot_id)} → ${esc(r.to_shot_id)} · ${esc(r.rationale)}</span></div>`).join('')
+        : '<div class="empty">该镜头无因果推断</div>';
+      const soundInfo = (state.soundRelationship?.interpreted?.shots || []).find(s => s.shot_id === shotId);
+      const soundMeasured = state.soundRelationship?.measured || {};
+      const soundHtml = soundInfo
+        ? `<div class="evidence-row"><span class="badge">${esc(soundInfo.sound_source || 'unknown')}</span><span>${esc((soundInfo.relations || []).join(' / ') || '无声画关系')} · ${esc(soundInfo.rationale || '')}</span></div>`
+          + `<div class="evidence-row"><span class="badge">测量</span><span>跨切点 ${soundMeasured.crossing_cuts?.filter(x => x.shot_id === shotId).length || 0} · 延续 ${soundMeasured.continuation?.filter(x => x.from_shot_id === shotId).length || 0}</span></div>`
+        : '<div class="empty">声画关系未分析或该镜头无声音事件</div>';
+
+      $('detailContent').innerHTML = `
+        <div class="grid">
+          <div class="card desc-card"><label>语义描述 · ${esc(shot.annotations?.description?.status || 'unknown')} · 来源 ${esc(shot.annotations?.description?.source || '-')}</label>
+            <textarea id="edit-description">${esc(shot.visual?.description || '')}</textarea>
+            <button onclick="saveRevision('${shot.shot_id}','description')">保存修订</button></div>
+          ${editableField(shot, 'shot_size', '景别', 'visual')}
+          ${editableField(shot, 'camera_motion', '摄影机运动', 'visual')}
+          ${editableField(shot, 'camera_angle', '摄影机角度', 'visual')}
+          ${editableField(shot, 'depth_of_field', '景深', 'visual')}
+          ${editableField(shot, 'tension', '张力 0-5', 'emotion')}
+          <div class="card"><label>光流测量（低置信度）</label><div class="value">${esc(motion.value || 'unknown')} · confidence ${motion.confidence ?? '-'}</div></div>
+          <div class="card"><label>声音事件</label><div class="value">${esc(audioTypes.join(', ') || 'none')}</div></div>
+          <div class="card"><label>对白转写 · ${esc(shot.transcription?.source || 'disabled')}</label><div class="value">${esc(transcript || '未启用/无结果')}${transcriptSegments ? `<div class="segments">${transcriptSegments}</div>` : ''}</div></div>
+          <div class="card"><label>分析状态</label><div class="value">${esc(shot.analysis_status)}<br>${esc((shot.analysis_errors || []).join('; ') || '无错误')}</div></div>
+        </div>
+        <h4>人物关联</h4>${characterHtml}
+        <h4>事件因果关系（推断）</h4>${causalityHtml}
+        <h4>声画关系（推断 + 时间码测量）</h4>${soundHtml}
+        <h4>证据链</h4>${evidence}`;
+    }
+
+    async function saveRevision(shotId, field) {
+      const value = $('edit-' + field).value;
+      try {
+        await api(`/project/${state.projectId}/shot/${shotId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ field, value })
+        });
+        await loadShots();
+        selectShot(shotId);
+        setStatus(`${shotId}.${field} 已修订，原始值已保留`);
+      } catch (e) { setStatus('修订失败：' + e.message, 'error'); }
+    }
+
+    function seek(time) {
+      $('player').currentTime = Number(time) || 0;
+      updateOverlay();
+    }
+
+    function seekReference(index) {
+      const reference = (state.lastRefs || [])[index];
+      if (!reference) return;
+      const raw = String(reference.timecode || '');
+      const shot = state.shots.find(s => s.shot_id === reference.shot_id);
+      const fps = Number(shot?.timecode?.fps) || 24;
+      const match = raw.match(/(\d+):(\d+):(\d+):(\d+)/);
+      if (match) {
+        seek(Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / fps);
+      } else {
+        seek(Number(raw.split('-')[0]) || 0);
+      }
+    }
+
+    async function ask() {
+      const question = $('question').value.trim();
+      if (!question) return;
+      $('chat').insertAdjacentHTML('beforeend', `<div class="msg user">${esc(question)}</div>`);
+      $('question').value = '';
+      try {
+        const data = await api(`/project/${state.projectId}/agent/ask`, form({ question }));
+        if (data.status !== 'ok') {
+          $('chat').insertAdjacentHTML('beforeend', `<div class="msg">分析不可用：${esc(data.error)}<br>已检索 ${data.matches.length} 个相关镜头。</div>`);
+          return;
+        }
+        state.lastRefs = data.references || [];
+        const refs = state.lastRefs.map((r, index) =>
+          `<button class="tc-link" onclick="seekReference(${index})">${esc(r.shot_id)} ${esc(r.timecode)}</button>`).join('');
+        $('chat').insertAdjacentHTML('beforeend', `<div class="msg">${esc(data.answer)}<div class="refs">${refs}</div></div>`);
+      } catch (e) {
+        $('chat').insertAdjacentHTML('beforeend', `<div class="msg">请求失败：${esc(e.message)}</div>`);
+      }
+      $('chat').scrollTop = $('chat').scrollHeight;
+    }
+
+    $('player').addEventListener('timeupdate', () => {
+      const t = $('player').currentTime;
+      const shot = currentShotAt(t);
+      $('playerInfo').textContent = `播放位置 ${t.toFixed(1)}s · ` + (shot ? `${shot.shot_id} ${shot.timecode?.start_tc || shot.timecode?.start + 's'}` : '--');
+      document.querySelectorAll('.marker').forEach((marker, index) => {
+        const item = state.shots[index];
+        marker.classList.toggle('active', !!item && t >= item.timecode.start && t < item.timecode.end);
+      });
+      updateOverlay();
+    });
+    $('player').addEventListener('loadedmetadata', () => { renderMarkers(); updateOverlay(); });
+    $('createBtn').onclick = createProject;
+    $('detectBtn').onclick = detect;
+    $('analyzeBtn').onclick = analyze;
+    $('validateBtn').onclick = validate;
+    $('exportBtn').onclick = exportMd;
+    $('exportCsvBtn').onclick = exportCsv;
+    $('exportHtmlBtn').onclick = openHtmlReport;
+    $('exportScriptBtn').onclick = () => window.open(`/project/${state.projectId}/export/script`, '_blank');
+    $('sendCiBtn').onclick = sendToCi;
+    $('askBtn').onclick = ask;
+    $('projectSelect').onchange = e => { persistWorkState(); openProject(e.target.value); };
+    $('question').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
+    window.addEventListener('beforeunload', () => persistWorkState());
+
+    (async () => {
+      const projects = await loadProjectList();
+      if (projects.length) await openProject($('projectSelect').value);
+    })();
+  </script>
+</body>
+</html>

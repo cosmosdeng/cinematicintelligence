@@ -48,7 +48,10 @@ def _extract_audio(media_source_uri: str) -> str | None:
             "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1",
             str(out),
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=300
+        )
         if proc.returncode != 0 or not out.is_file():
             logger.warning("audio extract failed: %s", proc.stderr[:200])
             return None
@@ -98,6 +101,9 @@ def _execute(run_id: UUID) -> None:
             shot_repo=timeline,
             output_dir=settings.data_dir / "model_outputs",
             audio_uri=audio_uri,
+            skip_transition_detection=(
+                run.model_manifest.get("timeline_source") == "filmsens_import"
+            ),
             cancel_event=task_runner.get_cancel_event(run_id),
             commit_fn=session.commit,
         )
@@ -154,7 +160,7 @@ def get_cinematic_report(run_id: UUID) -> str:
     path = _report_path(run_id)
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="报告尚未生成")
-    return path.read_text()
+    return path.read_text(encoding="utf-8")
 
 
 @router.get("/analysis-runs/{run_id}/sequences")

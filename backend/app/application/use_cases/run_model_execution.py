@@ -57,7 +57,8 @@ def _write_output(
             },
             ensure_ascii=False,
             indent=1,
-        )
+        ),
+        encoding="utf-8",
     )
     return str(path)
 
@@ -101,7 +102,7 @@ def _try_reuse(
     if not out_path.is_file():
         return None
     try:
-        payload = json.loads(out_path.read_text())
+        payload = json.loads(out_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 

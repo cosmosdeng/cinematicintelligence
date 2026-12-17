@@ -64,6 +64,9 @@ class Shot(BaseModel):
     camera_movement: str | None = None
     composition_json: dict[str, Any] | None = None
     color_analysis_json: dict[str, Any] | None = None
+    # 外部上游（FilmSens）导入时保留的可追溯键；原生检测为 None。
+    source_key: str | None = None
+    source_detector: str | None = None
     review_status: ReviewStatus = ReviewStatus.unreviewed
 
 

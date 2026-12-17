@@ -93,7 +93,7 @@ def reaggregate(run_id: UUID) -> None:
     from app.infrastructure.database.models import SequenceORM
 
     out = PROJECT_ROOT / "data/model_outputs/cinematic" / str(run_id)
-    bundle = CinematicAnalysisBundle.model_validate_json((out / "bundle.json").read_text())
+    bundle = CinematicAnalysisBundle.model_validate_json((out / "bundle.json").read_text(encoding="utf-8"))
     session = get_session_factory()()
     try:
         timeline = SqlAlchemyTimelineRepository(session)
@@ -119,8 +119,8 @@ def reaggregate(run_id: UUID) -> None:
             audio_events=bundle.audio_events, relations=bundle.audiovisual_relations,
             sequences=bundle.sequences, emotion_timeline=bundle.emotion_timeline,
         )
-        (out / "report.md").write_text(report)
-        (out / "bundle.json").write_text(bundle.model_dump_json(indent=1))
+        (out / "report.md").write_text(report, encoding="utf-8")
+        (out / "bundle.json").write_text(bundle.model_dump_json(indent=1), encoding="utf-8")
         session.commit()
         print("sequences:", [(s.index, s.label, s.shot_indexes) for s in bundle.sequences])
     finally:

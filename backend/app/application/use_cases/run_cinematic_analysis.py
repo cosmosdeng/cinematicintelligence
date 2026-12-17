@@ -75,6 +75,7 @@ def run_cinematic_analysis(
     output_dir: Path,
     audio_uri: str | None = None,
     detector: Any | None = None,
+    skip_transition_detection: bool = False,
     cancel_event: Any | None = None,
     commit_fn: Any | None = None,
 ) -> CinematicPipelineResult:
@@ -188,13 +189,17 @@ def run_cinematic_analysis(
 
     # ---- 4. 确定性聚合：节奏/转场/声画/情绪/Sequence ----
     bundle.rhythm = compute_rhythm(ordered)
-    det = detector or FFmpegSceneDetector()
-    try:
-        boundaries = det.detect_boundaries(Path(media_source_uri), threshold=0.15)
-        bundle.transitions = classify_transitions(boundaries)
-    except Exception as exc:
-        logger.warning("transition classify failed: %s", exc)
+    if skip_transition_detection:
+        # 导入时间轴来自 OmniShotCut；不再用 FFmpeg 的另一套切点冒充转场分数。
         bundle.transitions = []
+    else:
+        det = detector or FFmpegSceneDetector()
+        try:
+            boundaries = det.detect_boundaries(Path(media_source_uri), threshold=0.15)
+            bundle.transitions = classify_transitions(boundaries)
+        except Exception as exc:
+            logger.warning("transition classify failed: %s", exc)
+            bundle.transitions = []
     bundle.audiovisual_relations = align_audiovisual(audio_events, ordered)
     bundle.emotion_timeline = build_emotion_timeline(ordered, bundle.shot_profiles)
     bundle.sequences = group_sequences(ordered, bundle.shot_profiles)
@@ -221,8 +226,8 @@ def run_cinematic_analysis(
         sequences=bundle.sequences,
         emotion_timeline=bundle.emotion_timeline,
     )
-    (out / "report.md").write_text(report)
-    (out / "bundle.json").write_text(bundle.model_dump_json(indent=1))
+    (out / "report.md").write_text(report, encoding="utf-8")
+    (out / "bundle.json").write_text(bundle.model_dump_json(indent=1), encoding="utf-8")
 
     return CinematicPipelineResult(
         bundle=bundle, report_markdown=report,

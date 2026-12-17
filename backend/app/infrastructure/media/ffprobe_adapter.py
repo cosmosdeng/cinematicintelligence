@@ -1,6 +1,7 @@
 import json
 import subprocess
 from pathlib import Path
+from app.config import default_ffprobe_path
 
 from app.domain.media import ProbeResult
 
@@ -27,7 +28,7 @@ def _parse_frame_rate(value: str | None) -> tuple[int, int] | None:
 class FFprobeAdapter:
     """FFprobe 封装（PRD FR-010）。实现 MediaProbePort。"""
 
-    def __init__(self, ffprobe_path: str = "/usr/bin/ffprobe"):
+    def __init__(self, ffprobe_path: str = default_ffprobe_path()):
         self._ffprobe_path = ffprobe_path
 
     def probe(self, path: Path) -> ProbeResult:
@@ -44,6 +45,8 @@ class FFprobeAdapter:
                 cmd,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=_timeout_s(),
                 check=False,
             )

@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 from uuid import UUID
+from app.naming import UNDERSTANDING_COMPONENT
 
 
 def _obs_entry(obs, annotations_by_obs) -> dict[str, Any]:
@@ -50,6 +51,7 @@ def build_export_json(
     entities: list,
     occurrences: list,
     include_unreviewed: bool = True,
+    transcription=None,
 ) -> dict[str, Any]:
     annotations_by_obs: dict[UUID, list] = {}
     for a in annotations:
@@ -61,6 +63,7 @@ def build_export_json(
     ]
     return {
         "exported_by": "cinematic-intelligence",
+        "understanding_engine": UNDERSTANDING_COMPONENT,
         "include_unreviewed": include_unreviewed,
         "analysis_run": {
             "id": str(run.id),
@@ -120,6 +123,9 @@ def build_export_json(
         ],
         "observations": [_obs_entry(o, annotations_by_obs) for o in filtered],
         "annotation_count": len(annotations),
+        "transcription": (
+            transcription.model_dump(mode="json") if transcription is not None else None
+        ),
     }
 
 
@@ -161,6 +167,22 @@ def build_export_markdown(data: dict[str, Any]) -> str:
             f"- Shot {s['index']}（{s['start_us']/1e6:.2f}–{s['end_us']/1e6:.2f}s）"
             f"：{s['shot_type'] or '?'}/{s['camera_angle'] or '?'}，运镜 {s['camera_movement'] or '?'}"
         )
+    tx = data.get("transcription")
+    lines += ["", "## 对白转写（上游证据，非视觉观察）", ""]
+    if not tx:
+        lines.append("- 无")
+    else:
+        lines.append(
+            f"- 状态：{tx['status']}；语言：{tx.get('language') or '?'}；"
+            f"模型：{tx.get('model') or '?'}；来源：{tx.get('source') or '?'}"
+        )
+        if not tx.get("segments"):
+            lines.append("- 无对白片段")
+        for seg in tx.get("segments", []):
+            text = str(seg.get("text", "")).replace("\n", " ")
+            lines.append(
+                f"- [{seg['start_us']/1e6:.2f}–{seg['end_us']/1e6:.2f}s] {text}"
+            )
     lines += ["", "## Entities", ""]
     for e in data["entities"]:
         lines.append(f"- {e['canonical_name']}：{e['description'] or ''}")

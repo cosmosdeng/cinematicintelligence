@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://filmsens.local/schemas/shot.schema.json",
+  "title": "FilmSens Shot Schema 0.2",
+  "type": "object",
+  "required": ["schema_version", "project_id", "shot_id", "timecode", "visual"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "project_id": {"type": "string"},
+    "shot_id": {"type": "string", "pattern": "^shot_[0-9]{3,}$"},
+    "scene_id": {"type": ["string", "null"]},
+    "timecode": {
+      "type": "object",
+      "required": ["start", "end", "duration"],
+      "properties": {
+        "start": {"type": "number", "minimum": 0},
+        "end": {"type": "number", "minimum": 0},
+        "duration": {"type": "number", "minimum": 0},
+        "start_frame": {"type": ["integer", "null"], "minimum": 0},
+        "end_frame": {"type": ["integer", "null"], "minimum": 0},
+        "start_tc": {"type": ["string", "null"]},
+        "end_tc": {"type": ["string", "null"]},
+        "fps": {"type": ["number", "null"], "exclusiveMinimum": 0}
+      }
+    },
+    "visual": {
+      "type": "object",
+      "properties": {
+        "description": {"type": ["string", "null"]},
+        "shot_size": {"enum": ["big_long", "long", "full", "medium", "medium_close_up", "close_up", "extreme_close_up", "unknown", null]},
+        "camera_angle": {"enum": ["eye_level", "high", "low", "tilted", "overhead", "unknown", null]},
+        "camera_motion": {"type": ["string", "null"]},
+        "depth_of_field": {"enum": ["shallow", "deep", "mixed", "unknown", null]},
+        "focus": {"type": ["string", "null"]},
+        "focus_shift": {"type": ["string", "null"]},
+        "composition": {
+          "type": ["object", "null"],
+          "properties": {
+            "subject_position": {"enum": ["left", "center", "right", "unknown", null]},
+            "visual_balance": {"enum": ["symmetric", "asymmetric", "unknown", null]},
+            "guiding_line": {"type": ["string", "null"]}
+          }
+        },
+        "lighting": {
+          "type": ["object", "null"],
+          "properties": {
+            "quality": {"enum": ["hard", "soft", "mixed", "unknown", null]},
+            "direction": {"enum": ["front", "side", "back", "top", "unknown", null]},
+            "contrast": {"enum": ["low", "medium", "high", "unknown", null]},
+            "brightness_distribution": {"type": ["string", "null"]},
+            "highlight": {"type": ["string", "null"]},
+            "shadow": {"type": ["string", "null"]},
+            "midtones": {"type": ["string", "null"]},
+            "dynamic_change": {"type": ["string", "null"]}
+          }
+        },
+        "color": {
+          "type": ["object", "null"],
+          "properties": {
+            "dominant_tone": {"enum": ["warm", "cool", "neutral", "unknown", null]},
+            "warm_cool_relation": {"type": ["string", "null"]},
+            "visual_color_temperature": {"enum": ["warm", "neutral", "cool", "unknown", null]},
+            "visual_color_temperature_basis": {"type": ["string", "null"]},
+            "actual_luminaire_temperature": {"type": ["string", "null"]}
+          }
+        },
+        "motion": {
+          "type": ["object", "null"],
+          "properties": {
+            "subject_motion": {"enum": ["none", "low", "medium", "high", "unknown", null]},
+            "camera_motion_intensity": {"enum": ["none", "low", "medium", "high", "unknown", null]},
+            "background_motion": {"enum": ["none", "low", "medium", "high", "unknown", null]},
+            "motion_trend": {"enum": ["increasing", "decreasing", "stable", "unknown", null]}
+          }
+        },
+        "objects": {
+          "type": ["object", "null"],
+          "properties": {
+            "props": {"type": "array", "items": {"type": "string"}},
+            "visual_elements": {"type": "array", "items": {"type": "string"}},
+            "spatial_relations": {"type": "array", "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "audio": {"type": "object"},
+    "narrative": {"type": "object"},
+    "evidence": {"type": "array"},
+    "annotations": {"type": "object"},
+    "keyframes": {"type": "array", "items": {"type": "string"}},
+    "analysis_status": {"enum": ["pending", "running", "completed", "failed"]}
+  }
+}

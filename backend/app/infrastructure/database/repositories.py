@@ -15,6 +15,11 @@ from app.domain.entities import (
 from app.domain.media import MediaAsset
 from app.domain.modeling import ModelExecution
 from app.domain.projects import Project, ProjectStatus
+from app.domain.transcription import (
+    TranscriptSegment,
+    Transcription,
+    TranscriptStatus,
+)
 from app.domain.timeline import (
     AnalysisRun,
     Frame,
@@ -29,6 +34,7 @@ from app.infrastructure.database.models import (
     EntityOccurrenceORM,
     EntityORM,
     EvidenceORM,
+    FilmsensImportORM,
     FrameORM,
     MediaAssetORM,
     ModelExecutionORM,
@@ -37,6 +43,8 @@ from app.infrastructure.database.models import (
     SceneORM,
     SequenceORM,
     ShotORM,
+    TranscriptSegmentORM,
+    TranscriptionORM,
 )
 
 
@@ -200,6 +208,8 @@ def _shot_to_domain(row: ShotORM) -> Shot:
         camera_movement=row.camera_movement,
         composition_json=row.composition_json,
         color_analysis_json=row.color_analysis_json,
+        source_key=row.source_key,
+        source_detector=row.source_detector,
         review_status=ReviewStatus(row.review_status),
     )
 
@@ -305,6 +315,8 @@ class SqlAlchemyTimelineRepository:
                 camera_movement=s.camera_movement,
                 composition_json=s.composition_json,
                 color_analysis_json=s.color_analysis_json,
+                source_key=s.source_key,
+                source_detector=s.source_detector,
                 review_status=s.review_status.value,
             ))
         self._session.flush()
@@ -758,3 +770,98 @@ class SqlAlchemyAnnotationRepository:
         row.note = ann.note
         self._session.flush()
         return ann
+
+
+class SqlAlchemyTranscriptionRepository:
+    """FilmSens/Whisper 转入的对白证据；按 Run 只保留一份，不覆盖已有内容。"""
+
+    def __init__(self, session: Session):
+        self._session = session
+
+    def add(self, transcription: Transcription) -> Transcription:
+        self._session.add(TranscriptionORM(
+            id=transcription.id,
+            analysis_run_id=transcription.analysis_run_id,
+            status=transcription.status.value,
+            language=transcription.language,
+            model=transcription.model,
+            source=transcription.source,
+            error=transcription.error,
+            created_at=transcription.created_at,
+        ))
+        # 显式先写父表；不依赖无 relationship 的 Unit-of-Work 跨表排序。
+        self._session.flush()
+        for index, segment in enumerate(transcription.segments):
+            self._session.add(TranscriptSegmentORM(
+                id=segment.id,
+                transcription_id=transcription.id,
+                sequence_index=index,
+                shot_index=segment.shot_index,
+                start_us=segment.start_us,
+                end_us=segment.end_us,
+                text=segment.text,
+                confidence=segment.confidence,
+                attributes_json=segment.attributes_json,
+            ))
+        self._session.flush()
+        return transcription
+
+    def get_by_run(self, run_id: UUID) -> Transcription | None:
+        row = (
+            self._session.query(TranscriptionORM)
+            .filter_by(analysis_run_id=run_id)
+            .one_or_none()
+        )
+        if row is None:
+            return None
+        segment_rows = (
+            self._session.query(TranscriptSegmentORM)
+            .filter_by(transcription_id=row.id)
+            .order_by(TranscriptSegmentORM.sequence_index)
+            .all()
+        )
+        segments = [
+            TranscriptSegment(
+                id=item.id,
+                sequence_index=item.sequence_index,
+                shot_index=item.shot_index,
+                start_us=item.start_us,
+                end_us=item.end_us,
+                text=item.text,
+                confidence=item.confidence,
+                attributes_json=item.attributes_json or {},
+            )
+            for item in segment_rows
+        ]
+        return Transcription(
+            id=row.id,
+            analysis_run_id=row.analysis_run_id,
+            status=TranscriptStatus(row.status),
+            language=row.language,
+            model=row.model,
+            source=row.source,
+            error=row.error,
+            created_at=row.created_at,
+            segments=segments,
+        )
+
+
+class SqlAlchemyFilmsensImportRepository:
+    def __init__(self, session: Session):
+        self._session = session
+
+    def add(self, record: FilmsensImportORM) -> FilmsensImportORM:
+        self._session.add(record)
+        self._session.flush()
+        return record
+
+    def get(self, export_id: str) -> FilmsensImportORM | None:
+        return self._session.get(FilmsensImportORM, export_id)
+
+    def latest_for_upstream_project(self, upstream_project_id: str) -> FilmsensImportORM | None:
+        return (
+            self._session.query(FilmsensImportORM)
+            .filter_by(upstream_project_id=upstream_project_id)
+            .order_by(FilmsensImportORM.created_at.desc())
+            .first()
+        )

@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+/pytest-of-*/
+/pytest-cache-files-*/
 .ruff_cache/
 .mypy_cache/
 .coverage
@@ -17,7 +19,15 @@ vendor/
 
 # ---- 本地数据 / 数据库 / 便携版工具链 ----
 data/
-tools/
+/tools/
+
+# ---- FilmSens 独立组件（源码入库，运行环境/权重/项目产物不入库） ----
+components/filmsens/.venv/
+components/filmsens/.tools/
+components/filmsens/models/
+components/filmsens/results/
+components/filmsens/annotations/
+components/filmsens/projects/
 
 # ---- 媒体与大体积素材（见 tests/fixtures/MANIFEST.md）----
 *.mov
@@ -36,6 +46,7 @@ tests/evaluation/**/*.png
 .env
 .env.*
 !.env.example
+!.env.windows.example
 
 # ---- 日志 ----
 *.log

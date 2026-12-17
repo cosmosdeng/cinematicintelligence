@@ -106,6 +106,9 @@ class ShotORM(Base):
     camera_movement: Mapped[str | None] = mapped_column(String(64))
     composition_json: Mapped[dict | None] = mapped_column(JSONB)
     color_analysis_json: Mapped[dict | None] = mapped_column(JSONB)
+    # FilmSens 导入的快照保留外部 shot_id 与 detector，便于回溯；原生检测保持 NULL。
+    source_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_detector: Mapped[str | None] = mapped_column(String(128), nullable=True)
     review_status: Mapped[str] = mapped_column(String(32), default="unreviewed")
 
     __table_args__ = (
@@ -258,4 +261,67 @@ class AnnotationORM(Base):
     author: Mapped[str] = mapped_column(String(64), default="human")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class FilmsensImportORM(Base):
+    """FilmSens 交接幂等记录；payload_json 是不可变的导入审计副本。"""
+
+    __tablename__ = "filmsens_imports"
+
+    export_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    contract_version: Mapped[str] = mapped_column(String(32))
+    upstream_project_id: Mapped[str] = mapped_column(String(128), index=True)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    payload_json: Mapped[dict] = mapped_column(JSONB)
+    ci_project_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("projects.id"), index=True
+    )
+    media_asset_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("media_assets.id"), index=True
+    )
+    analysis_run_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("analysis_runs.id"), unique=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class TranscriptionORM(Base):
+    """一次 AnalysisRun 的转写摘要；没有转写也保留明确的 disabled/unavailable 状态。"""
+
+    __tablename__ = "transcriptions"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    analysis_run_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("analysis_runs.id"), unique=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(32))
+    language: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class TranscriptSegmentORM(Base):
+    __tablename__ = "transcript_segments"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    transcription_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("transcriptions.id"), index=True
+    )
+    sequence_index: Mapped[int] = mapped_column(Integer)
+    shot_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    start_us: Mapped[int] = mapped_column(BigInteger)
+    end_us: Mapped[int] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    attributes_json: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    __table_args__ = (
+        UniqueConstraint("transcription_id", "sequence_index", name="uq_transcript_segments_order"),
     )

@@ -78,7 +78,7 @@ def main() -> int:
 
     media = PROJECT_ROOT / args.media
     annotation_path = PROJECT_ROOT / args.annotations
-    manual_us = json.loads(annotation_path.read_text())["boundaries_us"]
+    manual_us = json.loads(annotation_path.read_text(encoding="utf-8"))["boundaries_us"]
     tolerance_us = int(args.tolerance_sec * 1_000_000)
 
     detector = FFmpegSceneDetector()
@@ -138,7 +138,7 @@ def main() -> int:
 
     if args.report:
         report_path = PROJECT_ROOT / args.report
-        report_path.write_text("\n".join(report_lines) + "\n")
+        report_path.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
         print(f"\n报告已写入: {report_path}")
     return 0
 

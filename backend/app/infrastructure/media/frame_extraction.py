@@ -1,5 +1,6 @@
 import subprocess
 from pathlib import Path
+from app.config import default_ffmpeg_path, default_ffprobe_path
 
 def _timeout_s() -> int:
     from app.config import get_settings
@@ -11,7 +12,9 @@ class FFmpegFrameExtractor:
     """FFmpeg 抽帧服务（PRD FR-011：按时间点 / FPS 抽帧）。实现 FrameExtractionPort。"""
 
     def __init__(
-        self, ffmpeg_path: str = "/usr/bin/ffmpeg", ffprobe_path: str = "/usr/bin/ffprobe"
+        self,
+        ffmpeg_path: str = default_ffmpeg_path(),
+        ffprobe_path: str = default_ffprobe_path(),
     ):
         self._ffmpeg_path = ffmpeg_path
         self._ffprobe_path = ffprobe_path
@@ -62,7 +65,8 @@ class FFmpegFrameExtractor:
     def _run(self, cmd: list[str], src: Path) -> None:
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=_timeout_s()
+                cmd, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=_timeout_s()
             )
         except FileNotFoundError as exc:
             raise ValueError(f"找不到 ffmpeg: {self._ffmpeg_path}") from exc
@@ -83,7 +87,10 @@ class FFmpegFrameExtractor:
             "-of", "csv=p=0",
             str(image),
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=30
+        )
         if proc.returncode != 0:
             raise ValueError(f"无法读取图片尺寸: {image}")
         w_str, _, h_str = proc.stdout.strip().partition(",")

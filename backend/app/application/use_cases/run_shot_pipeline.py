@@ -37,7 +37,8 @@ from app.domain.timeline import (
     ShotBoundary,
 )
 
-PIPELINE_VERSION = "0.3.0"
+# 0.4.0：支持 FilmSens 导入时间轴（跳过自定义 FFmpeg 切点），并持久化来源键。
+PIPELINE_VERSION = "0.4.0"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     # 0.15 由 docs/SHOT_BOUNDARY_EVALUATION.md 在 test.mov 上对比得出
@@ -84,6 +85,7 @@ def run_shot_pipeline(
     cancel_event: threading.Event | None = None,
     config: dict[str, Any] | None = None,
     media_checksum: str | None = None,
+    provided_timeline: list[dict[str, Any]] | None = None,
     commit_fn: Callable[[], None] | None = None,
 ) -> AnalysisRun:
     cfg = {
@@ -101,7 +103,11 @@ def run_shot_pipeline(
         commit_fn()
 
     cache_key = compute_cache_key(
-        media_checksum, cfg, PIPELINE_VERSION
+        media_checksum,
+        cfg,
+        PIPELINE_VERSION,
+        "provided_timeline" if provided_timeline is not None else "detected",
+        provided_timeline or [],
     )
     try:
         result = _execute(
@@ -115,6 +121,7 @@ def run_shot_pipeline(
             cancel_event=cancel_event,
             cfg=cfg,
             cache_key=cache_key,
+            provided_timeline=provided_timeline,
             commit_fn=commit_fn,
         )
     except Exception as exc:
@@ -152,6 +159,7 @@ def _execute(
     cancel_event: threading.Event | None,
     cfg: dict[str, Any],
     cache_key: str,
+    provided_timeline: list[dict[str, Any]] | None,
     commit_fn: Callable[[], None] | None,
 ) -> str:
     path = Path(media_source_uri)
@@ -173,30 +181,76 @@ def _execute(
         if existing_shots:
             # 配置已变的重跑：清场后重建（scenes/shots 先删）
             timeline_repo.delete_timeline(run.id)
-        try:
-            boundaries = detector.detect_boundaries(
-                path, threshold=float(cfg["scene_threshold"])
-            )
-        except Exception as exc:
-            set_stage(run, "shot_detect", "failed", cache_key=cache_key, error=str(exc))
-            raise
-        intervals = boundaries_to_shots(boundaries, media_duration_us)
-        if not intervals:
-            set_stage(run, "shot_detect", "failed", cache_key=cache_key,
-                      error="no shot intervals")
-            raise InvalidMediaError(f"未产生任何 Shot 区间: {path}")
+        if provided_timeline is not None:
+            # FilmSens 导入：不重新侦测镜头，逐项校验连续覆盖后原样采用上游边界。
+            try:
+                items: list[dict[str, Any]] = []
+                cursor = 0
+                for expected_index, raw in enumerate(provided_timeline):
+                    start = int(raw["start_us"])
+                    end = int(raw["end_us"])
+                    if (
+                        start != cursor
+                        or end <= start
+                        or end > media_duration_us
+                    ):
+                        raise InvalidMediaError(
+                            f"导入时间轴非法（index={expected_index}, "
+                            f"start_us={start}, end_us={end}, "
+                            f"previous_end_us={cursor}）"
+                        )
+                    items.append({**raw, "start_us": start, "end_us": end})
+                    cursor = end
+                if not items or cursor != media_duration_us:
+                    raise InvalidMediaError(
+                        f"导入时间轴未连续覆盖完整媒体: end_us={cursor}, "
+                        f"duration_us={media_duration_us}"
+                    )
+                shots = [
+                    Shot(
+                        analysis_run_id=run.id,
+                        scene_id=UUID(int=0),
+                        index=i,
+                        start_us=item["start_us"],
+                        end_us=item["end_us"],
+                        duration_us=item["end_us"] - item["start_us"],
+                        source_key=item.get("source_key"),
+                        source_detector=item.get("source_detector"),
+                    )
+                    for i, item in enumerate(items)
+                ]
+            except Exception as exc:
+                set_stage(
+                    run, "shot_detect", "failed", cache_key=cache_key, error=str(exc)
+                )
+                raise
+        else:
+            try:
+                boundaries = detector.detect_boundaries(
+                    path, threshold=float(cfg["scene_threshold"])
+                )
+            except Exception as exc:
+                set_stage(
+                    run, "shot_detect", "failed", cache_key=cache_key, error=str(exc)
+                )
+                raise
+            intervals = boundaries_to_shots(boundaries, media_duration_us)
+            if not intervals:
+                set_stage(run, "shot_detect", "failed", cache_key=cache_key,
+                          error="no shot intervals")
+                raise InvalidMediaError(f"未产生任何 Shot 区间: {path}")
 
-        shots = [
-            Shot(
-                analysis_run_id=run.id,
-                scene_id=UUID(int=0),  # 占位，分组后回填
-                index=i,
-                start_us=start,
-                end_us=end,
-                duration_us=end - start,
-            )
-            for i, (start, end) in enumerate(intervals)
-        ]
+            shots = [
+                Shot(
+                    analysis_run_id=run.id,
+                    scene_id=UUID(int=0),  # 占位，分组后回填
+                    index=i,
+                    start_us=start,
+                    end_us=end,
+                    duration_us=end - start,
+                )
+                for i, (start, end) in enumerate(intervals)
+            ]
         scene_of_shot = group_shots_into_scenes(
             shots, strategy=str(cfg["scene_grouping"])
         )

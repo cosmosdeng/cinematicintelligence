@@ -6,7 +6,8 @@ from fastapi.responses import JSONResponse
 
 from app.application.errors import InvalidMediaError, NotFoundError, UseCaseError
 from app.config import get_settings
-from app.presentation.api import cinematic, entities, media, projects, review, timeline
+from app.naming import PLATFORM_NAME, PARSER_COMPONENT, UNDERSTANDING_COMPONENT
+from app.presentation.api import cinematic, entities, filmsens, media, projects, review, timeline
 
 
 def _startup() -> None:
@@ -39,7 +40,15 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        description=(
+            f"{PLATFORM_NAME} platform — {PARSER_COMPONENT} parses the film; "
+            f"{UNDERSTANDING_COMPONENT} understands it."
+        ),
+        lifespan=lifespan,
+    )
 
     app.include_router(projects.router, prefix=settings.api_prefix)
     app.include_router(media.router, prefix=settings.api_prefix)
@@ -47,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(entities.router, prefix=settings.api_prefix)
     app.include_router(cinematic.router, prefix=settings.api_prefix)
     app.include_router(review.router, prefix=settings.api_prefix)
+    app.include_router(filmsens.router, prefix=settings.api_prefix)
 
     @app.exception_handler(NotFoundError)
     async def _not_found(request: Request, exc: NotFoundError) -> JSONResponse:

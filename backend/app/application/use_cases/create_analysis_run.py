@@ -6,6 +6,7 @@ from app.application.errors import InvalidMediaError, NotFoundError
 from app.application.ports import AnalysisRunRepository, MediaRepository
 from app.application.use_cases.run_shot_pipeline import DEFAULT_CONFIG, PIPELINE_VERSION
 from app.domain.timeline import AnalysisRun
+from app.naming import UNDERSTANDING_COMPONENT
 
 
 def create_analysis_run(
@@ -32,6 +33,7 @@ def create_analysis_run(
         model_manifest={
             "scene_detector": "ffmpeg-scene",
             "frame_extractor": "ffmpeg",
+            "understanding_engine": UNDERSTANDING_COMPONENT,
         },
         config_json=merged,
     )

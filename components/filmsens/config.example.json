@@ -1,0 +1,72 @@
+{
+  "_comment": "FilmSens 独立组件配置。scripts/filmsens_up.sh 会复制到 data/filmsens/config.json，也可用 FILMSENS_CONFIG 指定。",
+  "projects_dir": "../../data/filmsens/projects",
+  "model": {
+    "_comment": "默认 heuristic 不调用外部模型且明确标记 unavailable；改成 openai_compatible 可接 Ollama 等 OpenAI 兼容服务。",
+    "provider": "heuristic",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "api_key": "ollama",
+    "vision_model": "llava",
+    "text_model": "llava",
+    "timeout_seconds": 120,
+    "sample_frames": 3
+  },
+  "integration": {
+    "_comment": "一键发送到 CI 的目标地址；media_uri 为 null 时用项目登记的源视频路径，跨 Windows/WSL 时可显式覆盖。",
+    "ci_url": "http://127.0.0.1:8000",
+    "ci_token": "",
+    "send_timeout_seconds": 30,
+    "media_uri": null
+  },
+  "analysis": {
+    "transcription_enabled": true,
+    "transcription": {
+      "model": "small",
+      "language": null,
+      "task": "transcribe"
+    },
+    "shot_detection": {
+      "_comment": "默认 OmniShotCut v1.5（需要 uv + CUDA 环境 + 本地 checkpoint）；无 GPU/权重时可切换 provider=frame_diff 使用内置 OpenCV。",
+      "provider": "omnishotcut",
+      "frame_step": 1,
+      "diff_threshold": 0.08,
+      "peak_ratio": 4.0,
+      "suppression_seconds": 0.4,
+      "sustained_ratio": 0.55,
+      "analysis_width": 160,
+      "min_shot_seconds": 0.5
+    },
+    "omnishotcut": {
+      "uv_path": "uv",
+      "script_path": "tools/omnishotcut_infer.py",
+      "checkpoint": "../../data/filmsens/models/OmniShotCut_v1.5/OmniShotCut_ckpt.pth",
+      "output_dir": "../../data/filmsens/results",
+      "timeout_seconds": 900,
+      "mode": "clean_shot",
+      "overlap": 10,
+      "uv_args": [
+        "run", "--no-project", "--python", "3.10.22",
+        "--index", "https://download.pytorch.org/whl/cu121",
+        "--index", "https://pypi.org/simple",
+        "--index-strategy", "unsafe-best-match",
+        "--with", "torch==2.5.1+cu121",
+        "--with", "torchvision==0.20.1+cu121",
+        "--with", "omnishotcut @ git+https://github.com/UVA-Computer-Vision-Lab/OmniShotCut.git@4f8033cbf352e3ce183d32567b51b41250105b74",
+        "--with", "huggingface_hub",
+        "--with", "ffmpeg-python"
+      ],
+      "verify": true,
+      "verify_diff_threshold": 0.05,
+      "verify_black_threshold": 5.0,
+      "merge_black_lead_in": true
+    },
+    "keyframe_interval_seconds": 0.5,
+    "max_keyframes_per_shot": 120,
+    "proxy_width": 480,
+    "analysis_resolution": {
+      "max_edge": 960,
+      "sample_frames": 3,
+      "jpeg_quality": 80
+    }
+  }
+}

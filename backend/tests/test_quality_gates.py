@@ -10,10 +10,12 @@ from fastapi.testclient import TestClient
 
 
 def _make_short_video(tmp_path: Path) -> Path:
+    from app.config import get_settings
+
     out = tmp_path / "short.mp4"
     subprocess.run(
         [
-            "/usr/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            get_settings().ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
             "-f", "lavfi", "-i", "color=c=black:s=320x240:d=0.5",
             "-c:v", "libx264", "-preset", "veryfast", str(out),
         ],

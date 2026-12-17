@@ -42,7 +42,7 @@ def test_full_timeline_flow(client: TestClient, test_mov: Path):
     run = resp.json()
     run_id = run["id"]
     assert run["status"] in ("queued", "running", "succeeded")
-    assert run["pipeline_version"] == "0.3.0"
+    assert run["pipeline_version"] == "0.4.0"
 
     # 后台线程执行，轮询直至终态
     run = _wait_for_run(client, run_id)

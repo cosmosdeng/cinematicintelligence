@@ -45,8 +45,8 @@ def _strip_meta(line: str) -> str:
 
 
 def analyze_test_a() -> dict:
-    ref = json.loads((PROJECT_ROOT / "tests/annotations/test_audio_reference.json").read_text())
-    hyp_raw = json.loads((OUT_DIR / "test_a_output.json").read_text())["raw_text"]
+    ref = json.loads((PROJECT_ROOT / "tests/annotations/test_audio_reference.json").read_text(encoding="utf-8"))
+    hyp_raw = json.loads((OUT_DIR / "test_a_output.json").read_text(encoding="utf-8"))["raw_text"]
 
     ref_text = _normalize(" ".join(s["text"] for s in ref["speech_segments"]))
     hyp_lines = [
@@ -87,7 +87,7 @@ def analyze_test_a() -> dict:
 
 
 def analyze_test_c() -> dict:
-    raw = json.loads((OUT_DIR / "test_c_output.json").read_text())["raw_text"]
+    raw = json.loads((OUT_DIR / "test_c_output.json").read_text(encoding="utf-8"))["raw_text"]
     m = re.search(r"\{.*\}", raw, re.DOTALL)
     payload = json.loads(m.group(0))
     hyp_of: dict[int, str] = {}

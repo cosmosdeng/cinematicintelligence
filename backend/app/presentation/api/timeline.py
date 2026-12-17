@@ -48,6 +48,7 @@ def _execute_pipeline(run_id: UUID) -> None:
 
         cancel_event = task_runner.get_cancel_event(run_id)
         settings = get_settings()
+        imported = run.model_manifest.get("timeline_source") == "filmsens_import"
         run_shot_pipeline(
             run=run,
             media_source_uri=media.source_uri,
@@ -60,6 +61,9 @@ def _execute_pipeline(run_id: UUID) -> None:
             cancel_event=cancel_event,
             config=run.config_json,
             media_checksum=media.checksum,
+            provided_timeline=(
+                run.model_manifest.get("imported_timeline", []) if imported else None
+            ),
             commit_fn=session.commit,
         )
         session.commit()

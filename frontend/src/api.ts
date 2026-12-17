@@ -1,6 +1,6 @@
 import type {
   AnalysisRun, Annotation, Entity, Evidence, MediaAsset,
-  Observation, Project, Scene, SequenceInfo, Shot,
+  Observation, Project, Scene, SequenceInfo, Shot, Transcription,
 } from "./types";
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
@@ -53,6 +53,8 @@ export const api = {
   listShotEvidence: (shotId: string) => req<Evidence[]>(`/api/shots/${shotId}/evidence`),
   listObservations: (runId: string) =>
     req<Observation[]>(`/api/analysis-runs/${runId}/observations`),
+  getTranscript: (runId: string) =>
+    req<Transcription>(`/api/analysis-runs/${runId}/transcript`),
   listEntities: (runId: string) => req<Entity[]>(`/api/analysis-runs/${runId}/entities`),
   reviewObservation: (
     observationId: string,

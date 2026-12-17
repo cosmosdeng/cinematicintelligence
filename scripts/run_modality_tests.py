@@ -183,7 +183,7 @@ def run_test_c(adapter) -> None:
     if len(picks) < 6:
         raise RuntimeError("代表帧不足（需要 shot_0002..0007）")
     # 与测试.mov 时间轴对齐的中点时间（来自 tests/annotations/test_mov_shots.json）
-    shots = json.loads(SHOT_REF.read_text())["shots"]
+    shots = json.loads(SHOT_REF.read_text(encoding="utf-8"))["shots"]
     timestamps = [
         round((shots[int(p.stem.split("_")[1])]["start_us"] + shots[int(p.stem.split("_")[1])]["end_us"]) / 2 / 1e6, 2)
         for p in picks

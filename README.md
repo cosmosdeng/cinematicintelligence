@@ -8,7 +8,36 @@
 失败上下文）、阶段缓存与断点续跑、超时/并发/OOM 处理、结构化日志、
 长视频压测与安装/备份/发布文档全部落地。PRD §13 八个 Phase 至此完成。
 
-## 环境要求
+**CI 平台的两个核心组件**：
+
+- **FilmSens（解析）**：`components/filmsens/` 可独立启动（默认 :8001），负责
+  OmniShotCut 镜头侦测/切分与 Whisper 对白转写。顶栏「发送到 CI」生成只读交接包。
+- **FilmMind（理解）**：在 FilmSens 的镜头/转写结果上做人物关联、影视语义、
+  情绪叙事与证据化解释。当前内嵌在平台后端 `backend/app`，无需额外启动模型服务；
+  它的 Run 清单与导出带 `understanding_engine: FilmMind`。
+
+命名、边界与数据流见 [`docs/COMPONENTS.md`](docs/COMPONENTS.md)；FilmSens 启动见
+`scripts/filmsens_up.sh` / `scripts\filmsens_up.ps1`，交接合同见
+[`docs/FILMSENS_INTEGRATION.md`](docs/FILMSENS_INTEGRATION.md)。
+
+## Windows 原生本机启动（当前）
+
+在普通 Windows PowerShell 中（不需要 WSL，不需要管理员）：
+
+```powershell
+cd C:\Users\dengyu\project\ci
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows_up.ps1 start
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows_up.ps1 status
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows_up.ps1 stop
+```
+
+- CI 前端：<http://127.0.0.1:5173/>，API 文档：<http://127.0.0.1:8000/docs>
+- FilmSens 独立组件：<http://127.0.0.1:8001/>
+- 管理组件：`scripts\dev_db.ps1`（便携 PostgreSQL）、`scripts\dev_up.ps1`（CI）、
+  `scripts\filmsens_up.ps1`（FilmSens）
+- 完整环境准备、适配点与已知边界：[`docs/INSTALL_WINDOWS.md`](docs/INSTALL_WINDOWS.md)
+
+## WSL2 环境要求（原有）
 
 -   WSL2 Ubuntu，Python 3.12（`.venv/`，uv 管理）
 -   便携版 PostgreSQL 18（`tools/pg-root/`，用户空间运行，不需 root）

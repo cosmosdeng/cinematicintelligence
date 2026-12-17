@@ -1,5 +1,8 @@
 # INSTALL — 环境安装与重建（CI-DOC-001）
 
+> Windows 原生本机运行见 [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md)（PowerShell + 便携
+> PostgreSQL Windows 18.2）。本文保留原有 WSL2 Ubuntu 安装/发布复建口径。
+
 目标：在全新 WSL2 Ubuntu + NVIDIA 环境按本文重建开发/审阅环境。
 配套：`docs/BACKUP.md`（备份恢复）、`docs/RELEASE_CHECKLIST.md`（发布签核）。
 

@@ -63,7 +63,30 @@ export interface Shot {
   camera_movement: string | null;
   composition_json: Record<string, unknown> | null;
   color_analysis_json: Record<string, unknown> | null;
+  source_key: string | null;
+  source_detector: string | null;
   review_status: string;
+}
+
+export interface TranscriptSegment {
+  id: string;
+  sequence_index: number;
+  shot_index: number | null;
+  start_us: number;
+  end_us: number;
+  text: string;
+  confidence: number | null;
+}
+
+export interface Transcription {
+  id: string;
+  analysis_run_id: string;
+  status: "estimated" | "partial" | "unavailable" | "disabled";
+  language: string | null;
+  model: string | null;
+  source: string | null;
+  error: string | null;
+  segments: TranscriptSegment[];
 }
 
 export interface Evidence {

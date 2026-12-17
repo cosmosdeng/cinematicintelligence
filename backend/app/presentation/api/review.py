@@ -25,6 +25,7 @@ from app.infrastructure.database.repositories import (
     SqlAlchemyOccurrenceRepository,
     SqlAlchemySequenceRepository,
     SqlAlchemyTimelineRepository,
+    SqlAlchemyTranscriptionRepository,
 )
 
 router = APIRouter(tags=["review"])
@@ -93,6 +94,7 @@ def export_run(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="AnalysisRun not found")
     media = SqlAlchemyMediaRepository(db).get(run.media_asset_id)
     timeline = SqlAlchemyTimelineRepository(db)
+    transcription = SqlAlchemyTranscriptionRepository(db).get_by_run(run_id)
     data = build_export_json(
         run=run,
         media=media,
@@ -104,6 +106,7 @@ def export_run(
         entities=SqlAlchemyEntityRepository(db).list_by_project(media.project_id) if media else [],
         occurrences=SqlAlchemyOccurrenceRepository(db).list_by_run(run_id),
         include_unreviewed=include_unreviewed,
+        transcription=transcription,
     )
     if format == "json":
         return Response(
