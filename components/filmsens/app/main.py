@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Thread
 from typing import Any, Dict
 
-from fastapi import Body, FastAPI, Form, Query
+from fastapi import Body, FastAPI, Form, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +32,7 @@ from app.editing_analysis import build_editing_graph
 from app.emotion_analysis import build_emotion_analysis
 from app.errors import FilmSensError, InvalidRequest
 from app.log_buffer import LOG_RING, install_log_buffer
+from app.media_stream import stream_file_response
 from app.media_pipeline import (
     export_csv,
     export_html,
@@ -456,12 +457,14 @@ def get_causality(project_id: str):
 
 
 @app.get("/project/{project_id}/media")
-def get_media(project_id: str):
+def get_media(project_id: str, request: Request):
     meta = STORAGE.get_project(project_id)
     path = Path(meta["video_path"])
     if not path.is_file():
         raise InvalidRequest(f"source video missing: {path}")
-    return FileResponse(str(path), media_type=mimetypes.guess_type(path.name)[0] or "video/mp4")
+    return stream_file_response(
+        path, request, mimetypes.guess_type(path.name)[0] or "video/mp4"
+    )
 
 
 @app.get("/project/{project_id}/keyframe/{shot_id}")
@@ -737,12 +740,12 @@ def build_proxy_video(project_id: str):
 
 
 @app.get("/project/{project_id}/proxy.mp4")
-def get_proxy_video(project_id: str):
+def get_proxy_video(project_id: str, request: Request):
     project_dir = STORAGE.require_project(project_id)
     proxy = project_dir / "proxy.mp4"
     if not proxy.is_file():
         raise InvalidRequest("proxy video not built; call POST /proxy first")
-    return FileResponse(proxy, media_type="video/mp4")
+    return stream_file_response(proxy, request, "video/mp4")
 
 
 @app.get("/project/{project_id}/script")

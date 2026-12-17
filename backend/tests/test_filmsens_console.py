@@ -76,3 +76,36 @@ def test_filmsens_parsing_is_separate_from_filmind_understanding():
     assert "/send-to-filmind" in page
     assert 'id="analyzeBtn" disabled hidden' in page
     assert 'id="agentPanel"' not in page or '<aside class="panel" hidden>' in page
+
+
+def test_filmsens_byte_ranges_enable_browser_video_seeking(tmp_path):
+    import pytest
+
+    spec = importlib.util.spec_from_file_location(
+        "filmsens_media_stream_under_test",
+        PROJECT_ROOT / "components" / "filmsens" / "app" / "media_stream.py",
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.parse_byte_range(None, 100) is None
+    assert module.parse_byte_range("bytes=0-9", 100) == (0, 9)
+    assert module.parse_byte_range("bytes=0-", 100) == (0, 99)
+    assert module.parse_byte_range("bytes=90-", 100) == (90, 99)
+    assert module.parse_byte_range("bytes=-10", 100) == (90, 99)
+    assert module.parse_byte_range("bytes=50-200", 100) == (50, 99)
+    assert module.parse_byte_range("bytes=0-9,20-29", 100) is None
+    for invalid in ("bytes=100-", "bytes=20-10", "bytes=-0", "bytes=abc-def"):
+        with pytest.raises(module.InvalidRange):
+            module.parse_byte_range(invalid, 100)
+
+    target = tmp_path / "media.bin"
+    target.write_bytes(bytes(range(100)))
+    assert b"".join(module.iter_file_range(target, 90, 99, chunk_size=3)) == bytes(range(90, 100))
+    # Shot-card click now seeks; the server must advertise real byte ranges.
+    page = (PROJECT_ROOT / "components" / "filmsens" / "frontend" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    assert "if (seekToStart) seek(tc.start);" in page
+    assert "loadedmetadata" in page and "pendingSeekTime" in page

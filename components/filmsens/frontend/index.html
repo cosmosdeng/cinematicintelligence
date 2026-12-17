@@ -169,6 +169,7 @@
     const $ = id => document.getElementById(id);
     const state = { projectId: null, shots: [], current: null, characters: [], causality: [] };
     const consoleState = { entries: [], serverCursor: 0, maxEntries: 600 };
+    let pendingSeekTime = null;
 
     function esc(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -379,6 +380,7 @@
         $('projectMeta').textContent = '未创建项目';
         $('shotList').innerHTML = '<div class="empty">先创建项目并执行镜头检测</div>';
         $('shotCount').textContent = '0 镜头';
+        pendingSeekTime = null;
         $('player').removeAttribute('src');
         ['detectBtn', 'analyzeBtn', 'validateBtn', 'exportBtn', 'exportCsvBtn', 'exportHtmlBtn', 'exportScriptBtn', 'sendCiBtn', 'askBtn'].forEach(id => $(id).disabled = true);
         return;
@@ -388,6 +390,7 @@
         state.projectId = projectId;
         const info = data.meta.info || {};
         $('projectMeta').textContent = `${projectId} · ${info.name || ''} · ${info.duration || '?'}s · ${info.width || '?'}x${info.height || '?'}`;
+        pendingSeekTime = null;
         $('player').src = `/project/${projectId}/media`;
         ['detectBtn', 'analyzeBtn', 'validateBtn', 'exportBtn', 'exportCsvBtn', 'exportHtmlBtn', 'exportScriptBtn', 'sendCiBtn', 'askBtn'].forEach(id => $(id).disabled = false);
         state.current = null;
@@ -593,13 +596,15 @@
         <button onclick="saveRevision('${shot.shot_id}','${field}')">保存修订</button></div>`;
     }
 
-    function selectShot(shotId) {
+    function selectShot(shotId, { seekToStart = true } = {}) {
       const shot = state.shots.find(s => s.shot_id === shotId);
       if (!shot) return;
       state.current = shot;
+      const tc = shot.timecode || {};
+      // 单击镜头列表即定位到镜头首帧；播放/暂停状态保持不变。
+      if (seekToStart) seek(tc.start);
       updateOverlay();
       document.querySelectorAll('.shot').forEach(el => el.classList.toggle('active', el.dataset.id === shotId));
-      const tc = shot.timecode || {};
       $('playerInfo').textContent = `${shotId} · 时码 ${tc.start_tc || tc.start + 's'} → ${tc.end_tc || tc.end + 's'} · 时长 ${tc.duration}s · 帧 ${tc.start_frame ?? '-'}-${tc.end_frame ?? '-'}`;
       const parseStatus = shot.parse_status || ((shot.keyframes || []).length ? 'completed' : 'pending');
       const parsedLabel = parseStatus === 'completed' ? '解析完成' : (parseStatus === 'partial' ? '部分解析' : parseStatus);
@@ -644,14 +649,22 @@
           body: JSON.stringify({ field, value })
         });
         await loadShots();
-        selectShot(shotId);
+        selectShot(shotId, { seekToStart: false });
         setStatus(`${shotId}.${field} 已修订，原始值已保留`);
       } catch (e) { setStatus('修订失败：' + e.message, 'error'); }
     }
 
     function seek(time) {
-      $('player').currentTime = Number(time) || 0;
-      updateOverlay();
+      const player = $('player');
+      const target = Math.max(0, Number(time) || 0);
+      if (player.readyState >= 1) {
+        pendingSeekTime = null;
+        player.currentTime = target;
+        updateOverlay();
+      } else {
+        // 项目刚打开、元数据尚未到达：记下目标，loadedmetadata 后落到首帧。
+        pendingSeekTime = target;
+      }
     }
 
     function seekReference(index) {
@@ -699,7 +712,15 @@
       });
       updateOverlay();
     });
-    $('player').addEventListener('loadedmetadata', () => { renderMarkers(); updateOverlay(); });
+    $('player').addEventListener('loadedmetadata', () => {
+      if (pendingSeekTime !== null) {
+        const target = pendingSeekTime;
+        pendingSeekTime = null;
+        $('player').currentTime = target;
+      }
+      renderMarkers();
+      updateOverlay();
+    });
     $('createBtn').onclick = createProject;
     $('detectBtn').onclick = detect;
     $('analyzeBtn').onclick = analyze;
