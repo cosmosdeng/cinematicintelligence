@@ -159,9 +159,12 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://dengyu@127.0.0.1:5432/cinematic_i
 .venv\Scripts\python.exe -m pytest backend\tests -o addopts="" -q
 ```
 
-原生 Windows 全量结果：**112 passed**（含新增的 Console、解析/理解职责边界、合同、幂等导入、
-自动下游调度与组件纯标准库测试）。
-`npx tsc -b`、FilmSens 内联 JS `node --check`、PowerShell 语法解析与 Git whitespace 检查均通过。
+原生 Windows 最新文档审计复跑（2026-12-17，commit `dc8ce28` 工作树含审计文档改动前）：
+**116 passed, 2 warnings in 123.55s**（含 Console、解析/理解职责边界、进度条、byte-range/点击跳转、
+合同、幂等导入、自动下游调度与组件纯标准库测试）。GitHub Actions 状态本次未核实。
+
+Windows 集成阶段的 `npx tsc -b`、FilmSens 内联 JS `node --check`、PowerShell 语法解析与
+Git whitespace 检查曾通过；本次纯文档审计未重新运行前端 build/type-check，不把它当成本次新证据。
 
 ## 7. 本次 Windows 适配点与已知边界
 

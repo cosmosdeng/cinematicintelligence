@@ -55,4 +55,6 @@ Observation / Inference / 证据 → 人工审阅 → 导出
 - 进度随阶段持久化在 Run 上，页面刷新/重开仍可见；阶段结束后下一次轮询自动加载新结果。
 
 部署与交接细节见 [`FILMSENS_INTEGRATION.md`](FILMSENS_INTEGRATION.md)，Windows 运行见
-[`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md)。
+[`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md)，当前状态/Backlog 见
+[`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)，文档地图见
+[`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md)。

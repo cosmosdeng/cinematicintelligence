@@ -4,6 +4,10 @@
 >
 > 一句话：**FilmSens parses the film; FilmMind understands it.**
 > FilmSens 拆解电影，FilmMind 理解电影。
+>
+> 当前进度、Backlog、优先级与里程碑只看 [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)；
+> 文档职责与更新规则见 [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md)。架构不替代
+> PRD、技术决策或评估报告；本次文档审计发现见 [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md)。
 
 ## 1. 总览
 

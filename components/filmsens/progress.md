@@ -1,5 +1,12 @@
 # FilmSens 进度记录
 
+> **2026-12-17 文档审计注 — 历史工程日志，不是当前状态：** 本文记录原独立
+> Film Reverse Engineering/FilmSens 的开发过程（包括旧的产品名与已停用的语义/人物/叙事分析）。
+> 当前 FilmSens 仅做视觉/听觉解析，语义由 FilmMind 负责；现状只看
+> [`../../docs/DEVELOPMENT_ROADMAP.md`](../../docs/DEVELOPMENT_ROADMAP.md)、
+> [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) 与
+> [`README.md`](README.md)。原日志原文保留，不据其旧结论声明当前能力。
+
 ## 项目概况
 - 产品：Film Reverse Engineering，本地运行 AI 电影视听结构化反写系统
 - 运行环境：Windows 11 / Linux

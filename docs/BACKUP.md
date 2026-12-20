@@ -3,6 +3,11 @@
 对应 PRD Phase 8 步骤 9；删除语义对应 PRD §12 条 6-7。
 配套：`docs/INSTALL.md`（环境重建）、`docs/RELEASE_CHECKLIST.md`（发布签核）、`README.md`。
 
+> **2026-12-17 文档审计注：** 本文与 `scripts/backup.sh`/`dev_db.sh` 是原 WSL/Linux
+> 发布基线（`tools/pg-root/...`）。2026-12-17 审计没有在原生 Windows 上重跑备份/恢复演练；
+> Windows 新 GPU 栈的操作性复验列入 Roadmap `OPS-006`。不能把 2026-12-15 的历史演练说成
+> 当前 Windows 已重新通过。当前状态见 [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)。
+
 ## 1. 备份对象
 
 | 对象 | 路径 | 方式 | 可再生 |

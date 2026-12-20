@@ -2,27 +2,36 @@
 
 [![CI](https://github.com/cosmosdeng/cinematicintelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/cosmosdeng/cinematicintelligence/actions/workflows/ci.yml)
 
-影视素材理解与分析系统（Backend）。产品需求见 `docs/PRD.md`（CI-PRD-001）。
+影视素材理解与分析系统。快速定位：**当前状态、Backlog 与优先级只看
+[`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md)**；本 README 只做简介、状态摘要和入口导航。
 
-当前进度：**Phase 8（稳定性、性能与发布）**——任务生命周期（cancel/retry/
-失败上下文）、阶段缓存与断点续跑、超时/并发/OOM 处理、结构化日志、
-长视频压测与安装/备份/发布文档全部落地。PRD §13 八个 Phase 至此完成。
+## 当前状态摘要（2026-12-17 仓库审计）
 
-**CI 平台的两个核心组件**：
+- **FilmSens（解析）**：`components/filmsens/`，独立 FastAPI :8001；OmniShotCut 视觉层
+  结构解析、关键帧/低层光流、librosa 声学特征、Whisper 转写；不调用语义视觉大模型。
+- **FilmMind（理解）**：内嵌 CI 后端 `backend/app` 的 WeMM-Video-2B 人物关联/影视语义；
+  只在用户点击 FilmSens「发送给 FilmMind」后运行，不做帧级镜头切点检测。
+- **当前 `main`（`dc8ce28`）本机 Windows 回归：** `116 passed, 2 warnings`（本地 pytest；
+  GitHub Actions 状态未在本次审计中核实）。历史 `v0.8.0`（2026-12-15）签核记录为当时 WSL/Linux
+  环境 93 passed，属于历史发布证据，不是当前环境重复执行结果。
+- **质量边界：** 功能实现与自动化测试存在，不等于跨影片生产准确率已证明；现有评估多为单素材/
+  小样本，泛化仍 `NEEDS_REVALIDATION`。Native Windows WeMM 已实测单次 GPU 推理，但当前约分钟级/
+  镜头，长片为长任务。详见 Roadmap、审计报告和架构文档。
 
-- **FilmSens（解析）**：`components/filmsens/` 可独立启动（默认 :8001），负责
-  视觉层解析（OmniShotCut 镜头侦测/切分、关键帧、低层光流测量）与听觉层解析
-  （声学特征、Whisper 对白转写）。解析不依赖语义视觉模型；完成后由用户手动点击
-  「发送给 FilmMind」生成只读交接包。
-- **FilmMind（理解）**：在 FilmSens 的镜头/转写结果上做人物关联、影视语义、
-  情绪叙事与证据化解释。当前内嵌在平台后端 `backend/app`，无需额外启动模型服务；
-  它只在收到用户手动发送的 FilmSens 结果后启动；Run 清单与导出带
-  `understanding_engine: FilmMind`。
+### 文档入口
 
-完整的当前架构、运行进度与设计决策见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；
-命名、边界与数据流见 [`docs/COMPONENTS.md`](docs/COMPONENTS.md)；FilmSens 启动见
-`scripts/filmsens_up.sh` / `scripts\filmsens_up.ps1`，交接合同见
-[`docs/FILMSENS_INTEGRATION.md`](docs/FILMSENS_INTEGRATION.md)。
+| 文档 | 用途 |
+|---|---|
+| [`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md) | **当前进度、Backlog、优先级、里程碑唯一总入口** |
+| [`docs/DOCUMENTATION_INDEX.md`](docs/DOCUMENTATION_INDEX.md) | 全部文档职责、权威、更新触发与维护规则 |
+| [`docs/DOCUMENTATION_AUDIT.md`](docs/DOCUMENTATION_AUDIT.md) | 2026-12-17 仓库审计证据、冲突与未决事项 |
+| [`docs/REQUIREMENT_TRACEABILITY.md`](docs/REQUIREMENT_TRACEABILITY.md) | PRD 每条 FR/NFR → 实现/测试/评估/缺口 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 当前架构、模块、数据流、进度与证据 |
+| [`docs/COMPONENTS.md`](docs/COMPONENTS.md) · [`docs/FILMSENS_INTEGRATION.md`](docs/FILMSENS_INTEGRATION.md) | 组件职责边界 · 手动交接合同 |
+| [`docs/TECHNICAL_DECISIONS.md`](docs/TECHNICAL_DECISIONS.md) · [`docs/CINEMATIC_ANALYSIS.md`](docs/CINEMATIC_ANALYSIS.md) | 已批准决策历史 · 分析能力契约 |
+| [`docs/PRD.md`](docs/PRD.md) | 产品范围与原始需求（保留开发交接基线，不代表当前实现状态） |
+| [`docs/INSTALL_WINDOWS.md`](docs/INSTALL_WINDOWS.md) · [`docs/INSTALL.md`](docs/INSTALL.md) | **当前原生 Windows 安装** · WSL2/Linux 历史安装 |
+| [`docs/BACKUP.md`](docs/BACKUP.md) · [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) | 备份/恢复（WSL 基线） · 历史 v0.8.0 发布签核 |
 
 ## Windows 原生本机启动（当前）
 
@@ -47,7 +56,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows_up.ps1 stop
 -   便携版 PostgreSQL 18（`tools/pg-root/`，用户空间运行，不需 root）
 -   `/usr/bin/ffmpeg`、`/usr/bin/ffprobe` 8.x（系统工具，勿用 PATH 里的静态构建）
 
-## 启动步骤
+## WSL2/Linux 启动步骤（原有环境；当前原生 Windows 用上面的 `INSTALL_WINDOWS.md`）
 
 ```bash
 cd ~/CinematicIntelligence
@@ -147,6 +156,10 @@ python -m pytest
 ```bash
 python scripts/environment_check.py
 ```
+
+该脚本当前硬编码 `/usr/bin/ffmpeg`、`/usr/bin/ffprobe` 与 torch 2.10 期望，是原 WSL/Linux
+基线工具，**不是原生 Windows（torch 2.9.1+cu128）的当前检查器**；平台化改造列入 Roadmap
+`OPS-005`，本次文档审计未修改代码。
 
 ## 前端（Web 审阅界面）
 
@@ -296,7 +309,8 @@ tests/
 
 ## 约定
 
--   **Python**：`.venv/bin/python` 或激活后的 `python`；**禁用 `python3`**
+-   原生 Windows 请使用 `docs/INSTALL_WINDOWS.md` 的 PowerShell/`.venv\Scripts\python.exe` 口径。
+-   **以下为 WSL/Linux 历史约定**：`.venv/bin/python` 或激活后的 `python`；**禁用 `python3`**
     （会被系统 3.14 遮蔽，见 TECHNICAL_DECISIONS D-03）。
 -   **FFmpeg/FFprobe**：一律用 `/usr/bin/ffmpeg`、`/usr/bin/ffprobe`；
     PATH 中 `~/.local/bin` 的 6.0-static 遮蔽系统 8.0.1。

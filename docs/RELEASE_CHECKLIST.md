@@ -3,6 +3,13 @@
 对应 PRD Phase 8 步骤 10；每项签核（日期/执行人）后方可发布。
 配套：`docs/INSTALL.md`（环境重建）、`docs/BACKUP.md`（备份恢复，§4 恢复演练）、`README.md`。
 
+> **2026-12-17 文档审计说明 — 历史记录，不是当前 Windows 发布签核：** 本页 A–E 的签核、
+> 93 passed、torch 2.10.0+cu129、alembic head `39aa69918808`、压力/OOM/恢复数值均属于
+> 2026-12-15 的 `v0.8.0` WSL/Linux 发布。当前 `main` 已有后续原生 Windows/FilmSens/FilmMind
+> 改动；本次审计只复跑了本地 pytest（116 passed），没有重跑压力/OOM/恢复，也没有新版本签核。
+> 当前状态入口见 [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)，审计见
+> [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md)。A–E 原文与历史数值保留，不回写为当前事实。
+
 ## A. 代码与依赖
 
 -   [x] `python -m pytest` 全绿（≥91 项）——2026-12-15 实测 93 项全绿（exit=0）
@@ -66,3 +73,12 @@
 | pytest 数 | 93 passed（exit=0，含 §11.4 门槛相关 10 项专项） |
 | stress 结果 | PASS：POST 8ms；在跑 GET mean=4ms / max=12ms（236 轮询）；20min 素材 Shot 分析 48.9s / 304 scenes |
 | 签核 | A–D 全部签核（2026-12-15）；发布动作（git tag/交付）待用户执行 |
+
+### 2026-12-17 audit addendum (does not alter v0.8.0 sign-off)
+
+- Repository tag check: annotated tag `v0.8.0` now exists at commit
+  `af53dc6f5bdb32dccc386c56bbf777bc6de6fb35`; the sign-off row above records the earlier state,
+  not the current tag fact.
+- Current audit baseline commit `dc8ce28` has later Windows/FilmSens/FilmMind changes; the local
+  suite on this tree reports 116 passed. That is not a new signed release.
+- A new release remains proposed as `REL-001` in the roadmap; no version bump/tag/PR was made.

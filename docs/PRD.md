@@ -10,6 +10,12 @@
 -   项目工作目录：`/home/dengyu/CinematicIntelligence`
 -   当前验证模型：`tencent/WeMM-Video-2B`
 
+> **2026-12-17 文档审计注：** 这是 2026-12-11 的产品需求与开发交接基线。§4–§5 的需求原文保留不动；
+> 需求实现/测试/缺口以 [`REQUIREMENT_TRACEABILITY.md`](REQUIREMENT_TRACEABILITY.md) 为准。
+> §6–§7 的环境、路径（原 WSL `/home/...`）与依赖版本是当时验证快照，不是当前原生 Windows 环境；
+> 当前状态/优先级见 [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)，当前架构见
+> [`ARCHITECTURE.md`](ARCHITECTURE.md) 与 [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md)。
+
 > 本文用于将 Cinematic Intelligence
 > 的产品目标、已确认约束、当前技术验证结果和后续开发步骤交接给
 > MimoCode。\
