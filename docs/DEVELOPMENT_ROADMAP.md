@@ -1,7 +1,7 @@
 # Cinematic Intelligence — Development Roadmap
 
 - Document ID: CI-ROADMAP-001
-- Version: 0.3 (M0 accepted)
+- Version: 0.4 (M0 accepted; GitHub state re-verified 2026-12-20)
 - Status: **M0 accepted — user approval recorded 2026-12-20; proposed backlog items, DOC-006 and M1–M3 remain unapproved**
 - Baseline date: 2026-12-17
 - Repository: `cosmosdeng/cinematicintelligence`
@@ -21,7 +21,7 @@
 | Database migrations | `alembic heads` resolved a single head `b7c1d9e2f4a6`; no migration was run during this documentation audit |
 | Release artifact | annotated tag `v0.8.0` exists at commit `af53dc6f5bdb32dccc386c56bbf777bc6de6fb35` (2026-12-15) |
 | Current Windows runtime | PostgreSQL, backend, frontend and FilmSens responded; repo-local dependencies include torch `2.9.1+cu128`, torchcodec `0.9.1`, transformers `5.2.0` |
-| GitHub Issues / PR / Actions | **not verified:** `gh` is unavailable and unauthenticated GitHub API requests returned HTTP 403 rate-limit. No claim of empty or green is made. |
+| GitHub Issues / PR / Actions | At audit start **not verified:** `gh` unavailable, unauthenticated GitHub API returned HTTP 403 rate-limit. **Re-verified 2026-12-20 via GitHub web UI** (API still 403): CI #24 on `62fe7c4` succeeded; 0 open PRs (7 closed); 0 open/closed issues. |
 
 The documentation governance deliverables are [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md),
 [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md) and
@@ -80,7 +80,7 @@ on this tree produced **116 passed**. GitHub Actions status could not be read (s
 | Native Windows install and GPU runtime | `DONE` (local environment verified) | [`INSTALL_WINDOWS.md`](INSTALL_WINDOWS.md), commit `6bcc37f`; one real FilmMind GPU inference recorded; clean-machine install not verified (`OPS-004`) |
 | Backup and recovery | `DONE` (historical drill) | `BACKUP.md`, Phase 8 record; current Windows backup script path was not re-drilled in this audit |
 | Cross-title generalization and production-grade accuracy | `NEEDS_REVALIDATION` | evaluations are largely one short asset and small manually inspected sets |
-| GitHub Actions / open PR / issue state | `NEEDS_REVALIDATION` | API unavailable (403 rate-limit), no `gh`; not claimed green/empty |
+| GitHub Actions / open PR / issue state | `VERIFIED` (2026-12-20, web UI) | CI #24 on `62fe7c4` succeeded (24 runs total; only historical #1 failed); 0 open PRs, 7 closed; 0 open/closed issues. Unauthenticated API still 403 and `gh` absent, so verification is web-UI only. |
 
 ### Product components
 
@@ -165,7 +165,8 @@ The release checklist reports synthetic long-video/API responsiveness and simula
 
 This backlog was reconciled with the local tree and documentation during the 2026-12-17 audit.
 Items other than the five completed documentation-governance tasks remain proposals; do not treat
-`PROPOSED` as approved commitments. GitHub issue/PR availability was not verified.
+`PROPOSED` as approved commitments. GitHub issue/PR availability was not verified at audit
+start; it was re-verified via the GitHub web UI on 2026-12-20 (see §10).
 
 ### P0 — Documentation integrity and project control
 
@@ -175,7 +176,7 @@ Items other than the five completed documentation-governance tasks remain propos
 | DOC-002 | Establish roadmap as canonical status/backlog index | `DONE` | README/ARCHITECTURE/INDEX link here; see [`README.md`](../README.md) and [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) |
 | DOC-003 | Reconcile README, PRD, Architecture, Components, integration, decisions and operations docs | `DONE` | Existing factual/cross-link corrections listed in audit; PRD requirements and historical decision/evaluation records preserved |
 | DOC-004 | Add document ownership/update rules and index | `DONE` | [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) lists every Markdown document, authority, update trigger and audit rule |
-| DOC-005 | Verify completion claims against repository/CI | `DONE` | Current local pytest 116 passed, migration head/tag checked; GitHub Actions remains `NEEDS_REVALIDATION` and is recorded as a limitation. Unsupported/gap claims recorded in audit and [`REQUIREMENT_TRACEABILITY.md`](REQUIREMENT_TRACEABILITY.md) |
+| DOC-005 | Verify completion claims against repository/CI | `DONE` | Current local pytest 116 passed, migration head/tag checked; GitHub Actions/PR/issue state re-verified via web UI 2026-12-20 (CI #24 on `62fe7c4` success; 0 open PRs/issues; unauthenticated API still 403). Unsupported/gap claims recorded in audit and [`REQUIREMENT_TRACEABILITY.md`](REQUIREMENT_TRACEABILITY.md) |
 | DOC-006 | Ratify and record post-v0.8.0 architecture decisions (FilmSens parse-only, manual FilmMind handoff, native-Windows WeMM runtime) | `PROPOSED` | User approval; append a new dated decision without rewriting D-01…D-15; link implementation commits/tests. **No decision is approved by this roadmap edit.** |
 
 ### P1 — Evaluation coverage and generalization
@@ -337,6 +338,7 @@ rules are maintained in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 | 2026-12-17 | 0.1 | Initial roadmap drafted from repository-reported Phase 0–8 status and existing evaluation/decision records. Requires repository audit and user approval. |
 | 2026-12-17 | 0.2 | Repository-audited draft: current local tests/migrations/tag/runtime checked; statuses qualified; documentation-governance backlog marked done; new proposed follow-ups for decision ratification, Windows performance, environment checks, operational revalidation and release; historical evidence preserved. User acceptance still pending. |
 | 2026-12-20 | 0.3 | M0 accepted by the user. Acceptance covers the M0 documentation deliverables only; DOC-006, proposed backlog items and M1–M3 remain `PROPOSED`/unapproved. |
+| 2026-12-20 | 0.4 | GitHub Actions / PR / issue state re-verified via GitHub web UI after the 2026-12-17 audit: CI #24 on `62fe7c4` succeeded; 0 open PRs (7 closed); 0 open/closed issues. Unauthenticated API still returned HTTP 403 and `gh` is absent, so this is web-UI evidence only; no task status was upgraded on this basis. |
 
 ### Audit metadata
 
@@ -346,7 +348,7 @@ rules are maintained in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md).
 - **Audit date:** 2026-12-17
 - **Test command/result:** `TEST_DATABASE_URL=postgresql+psycopg://dengyu@127.0.0.1:5432/cinematic_intelligence_test .venv\Scripts\python.exe -m pytest backend\tests -o addopts='' -q` → `116 passed, 2 warnings in 123.55s` (exit 0)
 - **Migration evidence:** `.venv\Scripts\python.exe -m alembic -c backend\alembic.ini heads` → `b7c1d9e2f4a6 (head)`; only inspected, no migration executed
-- **CI status:** local pytest passed; GitHub Actions/PR/issue state **not verified** (`gh` absent; unauthenticated GitHub API returned HTTP 403 rate-limit)
+- **CI status:** local pytest passed; GitHub Actions/PR/issue state **not verified at audit start** (`gh` absent; unauthenticated GitHub API returned HTTP 403 rate-limit) — **re-verified 2026-12-20 via GitHub web UI:** CI #24 on `62fe7c4` succeeded, 0 open PRs (7 closed), 0 open/closed issues; API still 403
 - **Documents inventoried:** 21 Markdown inputs before creating index/audit/traceability (20 tracked + supplied untracked roadmap); full list in [`DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md)
 - **Open discrepancies:** see [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md) — historical release vs current Windows baseline, environment_check assumptions, unratified post-tag architecture decisions, quality/generalization and operational revalidation gaps
 - **User approval:** M0 audited draft accepted 2026-12-20; still pending for the proposed backlog items and ratification of new architecture decisions; no approval inferred

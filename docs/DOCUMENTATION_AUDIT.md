@@ -209,3 +209,13 @@ scripts\windows_up.ps1 status
 
 - 用户已接受 M0（文档治理与 backlog 对齐，Roadmap v0.3）；本次验收仅覆盖 M0 文档交付物。
 - DOC-006、其余 proposed backlog 项及 M1–M3 仍为 `PROPOSED`、未批准；§6 待决策表及 §7–§8 的审计时记录保持原样，仅由本 addendum 补记验收事实。
+
+## 10. GitHub 状态复验 addendum（2026-12-20）
+
+本节补记审计时（§1、§6.1 第 1 项）无法验证的 GitHub 状态；审计原文保持不变。
+
+- 方法：`gh` 仍未安装；未认证 GitHub API（`api.github.com/repos/cosmosdeng/cinematicintelligence/{actions/runs,issues,pulls}`）仍返回 **HTTP 403**，`x-ratelimit-remaining: 0`。改用 GitHub 网页版未登录页面核对。
+- Actions：共 24 次运行；最新 **CI #24（`62fe7c4`，M0 提交）`completed successfully`，1m 53s**；#23（`dc8ce28`）起至 #2 均成功；仅历史 #1（2026-12-15）失败。
+- Pull requests：Open **0**，Closed **7**（#1–#7）。
+- Issues：Open **0**；Closed 查询无结果（无 Issue）。
+- 结论：审计时“GitHub 状态未验证”的缺口已由网页证据补上；未认证 API / `gh` 仍不可用，故不声称 API 层已验证。未因此升级任何 `PROPOSED` 任务状态。
